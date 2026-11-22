@@ -1,5 +1,5 @@
 const adminNotice = document.querySelector("#adminNotice");
-const adminMap = L.map("adminMap", { scrollWheelZoom: false }).setView([37.4218, -122.0838], 16);
+const adminMap = L.map("adminMap", { scrollWheelZoom: false }).setView([19.2403, 73.1305], 16);
 L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
   attribution: "&copy; OpenStreetMap contributors", maxZoom: 19
 }).addTo(adminMap);

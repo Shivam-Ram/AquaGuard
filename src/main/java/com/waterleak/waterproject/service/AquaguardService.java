@@ -32,13 +32,16 @@ public class AquaguardService {
             LeakType.OTHER, 100.0);
     private final LeakReportRepository reports;
     private final LocationZoneRepository zones;
+    private final LocationZoneService locationZoneService;
     private final UserAccountRepository users;
     private final ImageStorageService images;
 
     public AquaguardService(LeakReportRepository reports, LocationZoneRepository zones,
-                            UserAccountRepository users, ImageStorageService images) {
+                            LocationZoneService locationZoneService, UserAccountRepository users,
+                            ImageStorageService images) {
         this.reports = reports;
         this.zones = zones;
+        this.locationZoneService = locationZoneService;
         this.users = users;
         this.images = images;
     }
@@ -51,16 +54,18 @@ public class AquaguardService {
     }
 
     @Transactional
-    public ReportView createReport(String reporterName, Long zoneId, String leakTypeValue,
-                                   String severityValue, String description, MultipartFile image) {
+    public ReportView createReport(String reporterName, Long zoneId, String customBuilding,
+                                   String customFloor, String customZone, Double latitude, Double longitude,
+                                   String leakTypeValue, String severityValue, String description,
+                                   MultipartFile image) {
         String name = requiredText(reporterName, "Reporter name", 120);
         String details = requiredText(description, "Description", 2000);
-        LocationZone zone = zones.findByIdForUpdate(zoneId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose a valid location zone."));
+        LocationZone zone = locationZoneService.resolveForReport(
+                zoneId, customBuilding, customFloor, customZone, latitude, longitude);
         LeakType type = parseEnum(LeakType.class, leakTypeValue, "Leak type");
         LeakSeverity severity = parseEnum(LeakSeverity.class, severityValue, "Severity");
 
-        reports.findFirstByLocationZoneIdAndStatusInOrderByCreatedAtDesc(zoneId, ACTIVE_STATUSES)
+        reports.findFirstByLocationZoneIdAndStatusInOrderByCreatedAtDesc(zone.getId(), ACTIVE_STATUSES)
                 .ifPresent(existing -> {
                     throw new DuplicateActiveLeakException(existing.getTrackingCode());
                 });

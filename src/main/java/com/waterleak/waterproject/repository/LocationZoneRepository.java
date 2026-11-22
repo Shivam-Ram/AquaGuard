@@ -14,4 +14,8 @@ public interface LocationZoneRepository extends JpaRepository<LocationZone, Long
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select zone from LocationZone zone where zone.id = :id")
     Optional<LocationZone> findByIdForUpdate(@Param("id") Long id);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<LocationZone> findFirstByBuildingNameIgnoreCaseAndFloorIgnoreCaseAndZoneNameIgnoreCase(
+            String buildingName, String floor, String zoneName);
 }

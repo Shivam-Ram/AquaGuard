@@ -14,6 +14,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import org.springframework.mock.web.MockMultipartFile;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import org.springframework.transaction.annotation.Transactional;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -56,6 +57,56 @@ class WaterprojectApplicationTests {
 						.param("description", "A duplicate active report"))
 				.andExpect(status().isConflict())
 				.andExpect(jsonPath("$.existingTrackingCode").value("WTR-1001"));
+	}
+
+	@Test
+	@Transactional
+	void customLocationIsCreatedReusedCaseInsensitivelyAndCheckedForDuplicates() throws Exception {
+		mockMvc.perform(multipart("/api/reports").with(csrf())
+						.param("reporterName", "Custom Reporter")
+						.param("customBuilding", "Community Garden")
+						.param("customFloor", "Ground")
+						.param("customZone", "North Gate Tap")
+						.param("latitude", "19.241234")
+						.param("longitude", "73.131234")
+						.param("leakType", "DRIPPING_TAP")
+						.param("severity", "LOW")
+						.param("description", "A leaking tap beside the north gate"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.locationZone.buildingName").value("Community Garden"))
+				.andExpect(jsonPath("$.locationZone.latitude").value(19.241234))
+				.andExpect(jsonPath("$.locationZone.qrCodeSlug").isNotEmpty());
+
+		mockMvc.perform(multipart("/api/reports").with(csrf())
+						.param("reporterName", "Another Reporter")
+						.param("customBuilding", "community garden")
+						.param("customFloor", "ground")
+						.param("customZone", "north gate tap")
+						.param("latitude", "19.242000")
+						.param("longitude", "73.132000")
+						.param("leakType", "DRIPPING_TAP")
+						.param("severity", "LOW")
+						.param("description", "Confirming the same leak"))
+				.andExpect(status().isConflict());
+		mockMvc.perform(get("/api/zones"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.length()").value(7));
+	}
+
+	@Test
+	@Transactional
+	void customLocationUsesCampusCoordinatesWhenCoordinatesAreOmitted() throws Exception {
+		mockMvc.perform(multipart("/api/reports").with(csrf())
+						.param("reporterName", "Custom Reporter")
+						.param("customBuilding", "GPS Fallback Test")
+						.param("customFloor", "Terrace")
+						.param("customZone", "Water tank")
+						.param("leakType", "OTHER")
+						.param("severity", "LOW")
+						.param("description", "A leak at the tank"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.locationZone.latitude").value(19.2403))
+				.andExpect(jsonPath("$.locationZone.longitude").value(73.1305));
 	}
 
 	@Test

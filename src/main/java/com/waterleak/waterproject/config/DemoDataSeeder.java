@@ -53,12 +53,12 @@ public class DemoDataSeeder implements CommandLineRunner {
         List<LocationZone> locations = zones.findAll();
         if (locations.isEmpty()) {
             locations = zones.saveAll(List.of(
-                    new LocationZone("North Residence", "Ground", "Laundry room", 37.4221, -122.0841, "north-laundry"),
-                    new LocationZone("North Residence", "2", "Shared washroom", 37.4224, -122.0838, "north-washroom"),
-                    new LocationZone("Learning Commons", "1", "East washroom", 37.4218, -122.0832, "commons-east"),
-                    new LocationZone("Learning Commons", "3", "Plant room", 37.4216, -122.0829, "commons-plant"),
-                    new LocationZone("Dining Hall", "Ground", "Kitchen", 37.4212, -122.0847, "dining-kitchen"),
-                    new LocationZone("South Residence", "1", "Utility closet", 37.4207, -122.0836, "south-utility")
+                    new LocationZone("Main Academic Block", "Ground", "East Washroom", 19.2403, 73.1305, "main-academic-east"),
+                    new LocationZone("Boys Hostel Wing A", "2nd Floor", "Shared Washroom", 19.2411, 73.1312, "boys-hostel-wing-a"),
+                    new LocationZone("Canteen & Kitchen", "Ground", "Dishwashing Area", 19.2398, 73.1311, "canteen-kitchen"),
+                    new LocationZone("Library Block", "1st Floor", "Public Washroom", 19.2407, 73.1297, "library-block-washroom"),
+                    new LocationZone("Staff Quarters", "Ground", "Service Courtyard", 19.2394, 73.1298, "staff-quarters-courtyard"),
+                    new LocationZone("Overhead Tank Terrace", "Terrace", "Storage Tank Outlet", 19.2412, 73.1302, "overhead-tank-terrace")
             ));
         }
 

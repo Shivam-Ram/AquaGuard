@@ -2,16 +2,81 @@ const litersByType = { DRIPPING_TAP: 3, BURST_PIPE: 1500, TANK_OVERFLOW: 500, FL
 const zoneSelect = document.querySelector("#zoneId");
 const notice = document.querySelector("#reportNotice");
 const trackerNotice = document.querySelector("#trackNotice");
-const map = L.map("reportMap", { scrollWheelZoom: false }).setView([37.4218, -122.0838], 16);
+const customLocationOption = "__custom__";
+const campusCenter = { latitude: 19.2403, longitude: 73.1305 };
+const customLocationFields = document.querySelector("#customLocationFields");
+const customBuilding = document.querySelector("#customBuilding");
+const customFloor = document.querySelector("#customFloor");
+const customZone = document.querySelector("#customZone");
+const customLatitude = document.querySelector("#customLatitude");
+const customLongitude = document.querySelector("#customLongitude");
+const customCoordinates = document.querySelector("#customCoordinates");
+const customControls = [customBuilding, customFloor, customZone, customLatitude, customLongitude,
+  document.querySelector("#useGpsLocation")];
+const map = L.map("reportMap", { scrollWheelZoom: false }).setView(
+  [campusCenter.latitude, campusCenter.longitude], 16);
 L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
   attribution: "&copy; OpenStreetMap contributors", maxZoom: 19
 }).addTo(map);
 let allZones = [];
+let customMarker = null;
 
 function chooseZone(zone) {
   zoneSelect.value = String(zone.id);
   zoneSelect.dispatchEvent(new Event("change"));
 }
+
+function updateCustomCoordinates(latitude, longitude, panToMarker = false) {
+  customLatitude.value = latitude.toFixed(6);
+  customLongitude.value = longitude.toFixed(6);
+  customCoordinates.textContent = `${customLatitude.value}, ${customLongitude.value}`;
+  if (!customMarker) {
+    customMarker = L.marker([latitude, longitude], { draggable: true, autoPan: true }).addTo(map);
+    customMarker.on("dragend", () => {
+      const position = customMarker.getLatLng();
+      updateCustomCoordinates(position.lat, position.lng);
+    });
+  } else {
+    customMarker.setLatLng([latitude, longitude]);
+  }
+  customMarker.bindPopup("Custom report pin · drag to adjust this location");
+  if (panToMarker) map.flyTo([latitude, longitude], 17);
+}
+
+function updateLocationSelection() {
+  const isCustom = zoneSelect.value === customLocationOption;
+  customLocationFields.hidden = !isCustom;
+  customControls.forEach(control => { control.disabled = !isCustom; });
+  customBuilding.required = isCustom;
+  if (isCustom) {
+    const latitude = customLatitude.value === "" ? campusCenter.latitude : Number(customLatitude.value);
+    const longitude = customLongitude.value === "" ? campusCenter.longitude : Number(customLongitude.value);
+    updateCustomCoordinates(latitude, longitude);
+  } else if (customMarker) {
+    map.removeLayer(customMarker);
+    customMarker = null;
+  }
+}
+
+zoneSelect.addEventListener("change", updateLocationSelection);
+map.on("click", event => {
+  if (zoneSelect.value === customLocationOption) {
+    updateCustomCoordinates(event.latlng.lat, event.latlng.lng);
+  }
+});
+
+document.querySelector("#useGpsLocation").addEventListener("click", () => {
+  if (!navigator.geolocation) {
+    showNotice(notice, "GPS is not available in this browser. The map pin remains at the campus center; click or drag it to set a location.", "error");
+    return;
+  }
+  navigator.geolocation.getCurrentPosition(position => {
+    updateCustomCoordinates(position.coords.latitude, position.coords.longitude, true);
+    showNotice(notice, "GPS location selected. Drag the pin if you need to adjust it.", "success");
+  }, () => {
+    showNotice(notice, "Could not read your GPS location. The map pin stays at your last selected position; click or drag it to set a location.", "error");
+  }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
+});
 
 function renderTracker(report) {
   const states = ["REPORTED", "ASSIGNED", "IN_PROGRESS", "RESOLVED"];
@@ -35,7 +100,7 @@ async function loadZones() {
   allZones = await API.request("/api/zones");
   zoneSelect.innerHTML = `<option value="">Choose a location</option>` + allZones.map(zone =>
     `<option value="${zone.id}">${escapeHtml(zone.buildingName)} · ${escapeHtml(zone.floor)} floor · ${escapeHtml(zone.zoneName)}</option>`
-  ).join("");
+  ).join("") + `<option value="${customLocationOption}">Other / Custom Location (Enter manually or click map)</option>`;
   allZones.forEach(zone => {
     const pin = L.marker([zone.latitude, zone.longitude]).addTo(map);
     pin.bindPopup(`<strong>${escapeHtml(zone.buildingName)}</strong><br>${escapeHtml(zone.floor)} floor · ${escapeHtml(zone.zoneName)}<br><button class="button small" type="button" data-zone="${zone.id}">Choose location</button>`);
@@ -68,14 +133,30 @@ document.querySelector("#reportForm").addEventListener("submit", async event => 
   event.preventDefault();
   const submit = document.querySelector("#submitReport");
   const form = event.currentTarget;
+  const formData = new FormData(form);
+  if (zoneSelect.value === customLocationOption) {
+    formData.delete("locationZoneId");
+    formData.set("customBuilding", customBuilding.value.trim());
+    formData.set("customFloor", customFloor.value.trim());
+    formData.set("customZone", customZone.value.trim());
+    formData.set("latitude", customLatitude.value);
+    formData.set("longitude", customLongitude.value);
+  } else {
+    formData.delete("customBuilding");
+    formData.delete("customFloor");
+    formData.delete("customZone");
+    formData.delete("latitude");
+    formData.delete("longitude");
+  }
   submit.disabled = true;
   try {
-    const response = await API.request("/api/reports", { method: "POST", body: new FormData(form) });
+    const response = await API.request("/api/reports", { method: "POST", body: formData });
     showNotice(notice, `Report submitted. Your tracking code is ${response.trackingCode}.`, "success");
     document.querySelector("#trackingCode").value = response.trackingCode;
     renderTracker(response);
     document.querySelector("#track").scrollIntoView({ behavior: "smooth" });
     form.reset();
+    zoneSelect.dispatchEvent(new Event("change"));
     document.querySelector("#estimate").textContent = "—";
   } catch (error) {
     if (error.data?.existingTrackingCode && confirm(`An active leak is already reported at this location (${error.data.existingTrackingCode}). Confirm / upvote the existing leak instead?`)) {

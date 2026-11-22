@@ -29,12 +29,24 @@ public class PublicController {
 
     @PostMapping(value = "/reports", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ReportView createReport(@RequestParam String reporterName,
-                                   @RequestParam Long zoneId,
+                                   @RequestParam(required = false) Long zoneId,
+                                   @RequestParam(required = false) Long locationZoneId,
+                                   @RequestParam(required = false) String customBuilding,
+                                   @RequestParam(required = false) String customFloor,
+                                   @RequestParam(required = false) String customZone,
+                                   @RequestParam(required = false) Double latitude,
+                                   @RequestParam(required = false) Double longitude,
                                    @RequestParam String leakType,
                                    @RequestParam String severity,
                                    @RequestParam String description,
                                    @RequestParam(required = false) MultipartFile beforeImage) {
-        return service.createReport(reporterName, zoneId, leakType, severity, description, beforeImage);
+        if (zoneId != null && locationZoneId != null && !zoneId.equals(locationZoneId)) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "The selected location zone is ambiguous.");
+        }
+        Long selectedZoneId = locationZoneId == null ? zoneId : locationZoneId;
+        return service.createReport(reporterName, selectedZoneId, customBuilding, customFloor, customZone,
+                latitude, longitude, leakType, severity, description, beforeImage);
     }
 
     @GetMapping("/reports/{trackingCode}")

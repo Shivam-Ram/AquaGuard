@@ -39,7 +39,21 @@
         <div id="reportNotice" class="notice" role="status" aria-live="polite"></div>
         <form id="reportForm" class="form-grid" enctype="multipart/form-data">
           <div class="field"><label for="reporterName">Your name</label><input class="input" id="reporterName" name="reporterName" maxlength="120" required placeholder="Name"></div>
-          <div class="field"><label for="zoneId">Building · floor · zone</label><select id="zoneId" name="zoneId" required><option value="">Loading locations…</option></select></div>
+          <div class="field"><label for="zoneId">Building · floor · zone</label><select id="zoneId" name="locationZoneId" required><option value="">Loading locations…</option></select></div>
+          <div id="customLocationFields" class="field full custom-location-fields" hidden>
+            <div class="custom-location-grid">
+              <div class="field"><label for="customBuilding">Custom Building / Area Name <span class="required-mark">*</span></label><input class="input" id="customBuilding" name="customBuilding" maxlength="120" placeholder="e.g., Block C Residence"></div>
+              <div class="field"><label for="customFloor">Floor / Level</label><input class="input" id="customFloor" name="customFloor" maxlength="30" placeholder="e.g., Ground, 2nd Floor, Terrace"></div>
+              <div class="field"><label for="customZone">Specific Spot / Landmark</label><input class="input" id="customZone" name="customZone" maxlength="120" placeholder="e.g., Main Gate Garden, Block C Corridor"></div>
+              <div class="field"><label>Pin coordinates</label><div id="customCoordinates" class="subtle">Campus center · 19.2403, 73.1305</div></div>
+              <input id="customLatitude" name="latitude" type="hidden" value="19.2403">
+              <input id="customLongitude" name="longitude" type="hidden" value="73.1305">
+              <div class="actions custom-location-actions">
+                <button class="button secondary small" type="button" id="useGpsLocation">Use My Current GPS Location</button>
+                <span class="muted">Or click the map / drag the pin to the exact spot.</span>
+              </div>
+            </div>
+          </div>
           <div class="field"><label for="leakType">Leak type</label>
             <select id="leakType" name="leakType" required>
               <option value="">Choose a type</option><option value="DRIPPING_TAP">Dripping tap</option><option value="BURST_PIPE">Burst pipe</option>
@@ -58,7 +72,7 @@
 
       <div class="grid">
         <article class="card">
-          <div class="card-head"><div><div class="eyebrow">Find the spot</div><h2>Campus map</h2><div class="subtle">Select a pin to choose that reporting zone.</div></div></div>
+          <div class="card-head"><div><div class="eyebrow">Find the spot</div><h2>Campus map</h2><div class="subtle">Select a saved pin, or choose Other and click the map to set a custom location.</div></div></div>
           <div id="reportMap" class="map" aria-label="Map of reporting locations"></div>
         </article>
         <article class="card tracking" id="track">

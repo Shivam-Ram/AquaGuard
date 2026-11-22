@@ -32,7 +32,7 @@ Set strong passwords, configure TLS and backups, and disable demo seeding for pr
 
 ## Workflows
 
-- `index.html`: submit a quick report, select a zone on the map, attach an image, upvote a duplicate active ticket, and track status by code.
+- `index.html`: submit a quick report using a saved zone or a custom location, set a custom pin by map click/GPS, attach an image, upvote a duplicate active ticket, and track status by code.
 - `admin.html`: review KPIs, map, charts, tickets, assign technicians, print zone QR cards, and export a PDF sustainability audit.
 - `technician.html`: view assigned work, begin work, and resolve it only with an after-photo.
 - Public QR links use `/?zone=<zone-slug>`.
