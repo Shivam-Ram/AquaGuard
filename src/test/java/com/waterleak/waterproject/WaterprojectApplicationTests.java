@@ -13,8 +13,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import org.springframework.mock.web.MockMultipartFile;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import com.waterleak.waterproject.model.LocationZone;
+import com.waterleak.waterproject.repository.LocationZoneRepository;
 import org.springframework.transaction.annotation.Transactional;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -28,6 +30,8 @@ import org.springframework.transaction.annotation.Transactional;
 class WaterprojectApplicationTests {
 	@Autowired
 	private MockMvc mockMvc;
+	@Autowired
+	private LocationZoneRepository zones;
 
 	@Test
 	void contextLoads() {
@@ -57,6 +61,24 @@ class WaterprojectApplicationTests {
 						.param("description", "A duplicate active report"))
 				.andExpect(status().isConflict())
 				.andExpect(jsonPath("$.existingTrackingCode").value("WTR-1001"));
+	}
+
+	@Test
+	@Transactional
+	void predefinedZoneCanBeSubmittedUsingZoneId() throws Exception {
+		LocationZone zone = zones.save(new LocationZone(
+				"Predefined Submission Test", "Ground", "West Washroom",
+				19.2403, 73.1305, "predefined-submission-test"));
+
+		mockMvc.perform(multipart("/api/reports").with(csrf())
+						.param("reporterName", "Predefined Reporter")
+						.param("zoneId", zone.getId().toString())
+						.param("leakType", "DRIPPING_TAP")
+						.param("severity", "LOW")
+						.param("description", "A leak in the predefined location"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.locationZone.buildingName").value("Predefined Submission Test"))
+				.andExpect(jsonPath("$.status").value("REPORTED"));
 	}
 
 	@Test

@@ -135,6 +135,7 @@ document.querySelector("#reportForm").addEventListener("submit", async event => 
   const form = event.currentTarget;
   const formData = new FormData(form);
   if (zoneSelect.value === customLocationOption) {
+    formData.delete("zoneId");
     formData.delete("locationZoneId");
     formData.set("customBuilding", customBuilding.value.trim());
     formData.set("customFloor", customFloor.value.trim());
@@ -142,6 +143,8 @@ document.querySelector("#reportForm").addEventListener("submit", async event => 
     formData.set("latitude", customLatitude.value);
     formData.set("longitude", customLongitude.value);
   } else {
+    formData.delete("locationZoneId");
+    formData.set("zoneId", String(zoneSelect.value));
     formData.delete("customBuilding");
     formData.delete("customFloor");
     formData.delete("customZone");
