@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>AquaGuard — Create an account</title><link rel="stylesheet" href="/css/app.css"></head>
+<body>
+  <main class="login-wrap"><a class="brand" href="/"><span class="brand-mark">≈</span><span>AquaGuard<small>Reporter account</small></span></a>
+    <section class="card" style="margin-top:22px"><div class="eyebrow">Join the community</div><h1>Create an account</h1><p class="subtle">You can still submit public reports without signing in.</p>
+      <div id="registerNotice" class="notice" role="status"></div>
+      <form id="registerForm" class="grid" style="margin-top:18px">
+        <div class="field"><label for="name">Name</label><input class="input" id="name" name="name" maxlength="120" required></div>
+        <div class="field"><label for="email">Email</label><input class="input" id="email" name="email" type="email" maxlength="190" required></div>
+        <div class="field"><label for="phone">Phone (optional)</label><input class="input" id="phone" name="phone" maxlength="40"></div>
+        <div class="field"><label for="password">Password</label><input class="input" id="password" name="password" type="password" minlength="12" maxlength="100" required><span class="muted">Use at least 12 characters.</span></div>
+        <button class="button" type="submit">Create account</button>
+      </form><p class="subtle">Already registered? <a href="/login.html" style="color:var(--mint)">Sign in</a></p>
+    </section>
+  </main>
+  <script src="/js/common.js"></script>
+  <script>
+    document.querySelector("#registerForm").addEventListener("submit", async event => {
+      event.preventDefault();
+      const notice = document.querySelector("#registerNotice");
+      const values = Object.fromEntries(new FormData(event.currentTarget).entries());
+      try {
+        await API.request("/api/auth/register", API.json("POST", values));
+        showNotice(notice, "Account created. You can now sign in.", "success");
+        event.currentTarget.reset();
+      } catch (error) { showNotice(notice, error.message, "error"); }
+    });
+  </script>
+</body></html>

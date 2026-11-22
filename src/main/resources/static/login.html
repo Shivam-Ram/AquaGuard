@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>AquaGuard — Sign in</title><link rel="stylesheet" href="/css/app.css"></head>
+<body>
+  <main class="login-wrap">
+    <a class="brand" href="/"><span class="brand-mark">≈</span><span>AquaGuard<small>Staff access</small></span></a>
+    <section class="card" style="margin-top:22px">
+      <div class="eyebrow">Welcome back</div><h1>Sign in</h1><p class="subtle">Sign in to manage tickets or view your assigned work.</p>
+      <div id="loginError" class="notice error" role="alert"></div>
+      <form method="post" action="/login" class="grid" style="margin-top:18px">
+        <div class="field"><label for="username">Email address</label><input class="input" type="email" name="username" id="username" autocomplete="username" required></div>
+        <div class="field"><label for="password">Password</label><input class="input" type="password" name="password" id="password" autocomplete="current-password" required></div>
+        <button class="button" type="submit">Sign in →</button>
+      </form>
+      <p class="subtle">Need a reporter account? <a href="/register.html" style="color:var(--mint)">Create one</a></p>
+      <p class="subtle"><a href="/" style="color:var(--mint)">← Return to public reporting</a></p>
+    </section>
+  </main>
+  <script src="/js/common.js"></script>
+  <script>
+    if (new URLSearchParams(location.search).has("error")) {
+      const error = document.querySelector("#loginError");
+      error.textContent = "Sign-in failed. Check your email and password.";
+      error.classList.add("show");
+    }
+  </script>
+</body></html>

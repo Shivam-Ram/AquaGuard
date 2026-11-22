@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#071311">
+  <title>AquaGuard — Report a leak</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <a class="brand" href="/">
+        <span class="brand-mark">≈</span><span>AquaGuard<small>Water stewardship</small></span>
+      </a>
+      <nav class="nav" aria-label="Main navigation">
+        <a href="#report">Report a leak</a><a href="#track">Track ticket</a><a href="/login.html">Staff sign in ↗</a>
+      </nav>
+    </header>
+
+    <section class="hero">
+      <div>
+        <div class="eyebrow">Every drop counts</div>
+        <h1>See a leak?<br><span style="color:var(--mint)">Let’s stop it.</span></h1>
+        <p>Report a water issue in seconds. Your ticket helps the right team find it, fix it, and measure every drop saved.</p>
+      </div>
+      <aside class="hero-stat"><strong>One report. Real impact.</strong><span>Pinpoint a location and help your community act sooner.</span></aside>
+    </section>
+
+    <section class="grid two-col" id="report">
+      <article class="card">
+        <div class="card-head">
+          <div><div class="eyebrow">Quick report · no account needed</div><h2>Tell us what’s happening</h2><div class="subtle">Share the details and we’ll route it to a technician.</div></div>
+          <span class="badge">● Open reporting</span>
+        </div>
+        <div id="reportNotice" class="notice" role="status" aria-live="polite"></div>
+        <form id="reportForm" class="form-grid" enctype="multipart/form-data">
+          <div class="field"><label for="reporterName">Your name</label><input class="input" id="reporterName" name="reporterName" maxlength="120" required placeholder="Name"></div>
+          <div class="field"><label for="zoneId">Building · floor · zone</label><select id="zoneId" name="zoneId" required><option value="">Loading locations…</option></select></div>
+          <div class="field"><label for="leakType">Leak type</label>
+            <select id="leakType" name="leakType" required>
+              <option value="">Choose a type</option><option value="DRIPPING_TAP">Dripping tap</option><option value="BURST_PIPE">Burst pipe</option>
+              <option value="TANK_OVERFLOW">Tank overflow</option><option value="FLUSH_LEAK">Flush leak</option><option value="OTHER">Other</option>
+            </select>
+          </div>
+          <div class="field"><label for="severity">Severity</label>
+            <select id="severity" name="severity" required><option value="LOW">Low — slow drip</option><option value="MEDIUM">Medium — ongoing leak</option><option value="CRITICAL">Critical — heavy flow / flooding</option></select>
+          </div>
+          <div class="field full"><label for="description">What did you notice?</label><textarea id="description" name="description" maxlength="2000" required placeholder="Describe the leak and how to find it…"></textarea></div>
+          <div class="field"><label for="beforeImage">Photo (optional)</label><input id="beforeImage" name="beforeImage" type="file" accept="image/jpeg,image/png,image/webp"><span class="muted">JPEG, PNG or WebP · up to 8 MB</span></div>
+          <div class="field"><label>Estimated wastage</label><div class="metric-row" style="border:0;margin:0;padding:8px 0"><strong><span id="estimate">—</span> L / hour</strong></div><span class="muted">Estimate updates with leak type.</span></div>
+          <div class="field full actions"><button class="button" type="submit" id="submitReport">Submit report <span>→</span></button><span class="muted">We’ll show your tracking code next.</span></div>
+        </form>
+      </article>
+
+      <div class="grid">
+        <article class="card">
+          <div class="card-head"><div><div class="eyebrow">Find the spot</div><h2>Campus map</h2><div class="subtle">Select a pin to choose that reporting zone.</div></div></div>
+          <div id="reportMap" class="map" aria-label="Map of reporting locations"></div>
+        </article>
+        <article class="card tracking" id="track">
+          <div class="card-head"><div><div class="eyebrow">Ticket lookup</div><h2>Track a report</h2><div class="subtle">Enter the code shared after submission.</div></div></div>
+          <form id="trackForm" class="tracking-search"><input class="input" id="trackingCode" placeholder="e.g. WTR-1001" aria-label="Tracking code" required><button class="button secondary" type="submit">Track</button></form>
+          <div id="trackNotice" class="notice" role="status" aria-live="polite"></div>
+          <div id="trackingResult"></div>
+        </article>
+      </div>
+    </section>
+    <footer class="footer">AquaGuard · Built for better water stewardship</footer>
+  </main>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="/js/common.js"></script>
+  <script src="/js/report.js"></script>
+</body>
+</html>

@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AquaGuard — Command dashboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <main class="shell" id="auditContent">
+    <header class="topbar">
+      <a class="brand" href="/"><span class="brand-mark">≈</span><span>AquaGuard<small>Operations command</small></span></a>
+      <nav class="nav"><a href="/">Public report</a><a href="/technician.html">Technician portal</a><form action="/logout" method="post"><button class="button secondary small">Sign out</button></form></nav>
+    </header>
+    <section class="card-head" style="align-items:end">
+      <div><div class="eyebrow">Campus water operations</div><h1 style="font-size:clamp(34px,5vw,54px)">Command dashboard</h1><div class="subtle">Live view of leak reports, field response and water saved.</div></div>
+      <button class="button" id="auditButton">↓ Download sustainability audit PDF</button>
+    </section>
+    <div id="adminNotice" class="notice" role="status"></div>
+    <section class="grid kpis" aria-label="Key performance indicators">
+      <article class="card kpi"><span>Active leaks</span><strong id="activeKpi">—</strong><em>Across all locations</em></article>
+      <article class="card kpi"><span>Critical leaks</span><strong id="criticalKpi">—</strong><em>Require urgent attention</em></article>
+      <article class="card kpi"><span>Total water saved</span><strong id="savedKpi">—</strong><em>Liters since resolution</em></article>
+      <article class="card kpi"><span>Avg. resolution</span><strong id="resolutionKpi">—</strong><em>Hours from report to fix</em></article>
+    </section>
+    <section class="grid dashboard-grid">
+      <article class="card">
+        <div class="card-head"><div><div class="eyebrow">Live incident map</div><h2>Active locations</h2></div><span class="badge">● Updated now</span></div>
+        <div id="adminMap" class="map" style="min-height:370px"></div>
+      </article>
+      <article class="card">
+        <div class="card-head"><div><div class="eyebrow">Distribution</div><h2>Leaks by building</h2></div></div>
+        <div class="chart-wrap"><canvas id="buildingChart"></canvas></div>
+      </article>
+      <article class="card">
+        <div class="card-head"><div><div class="eyebrow">Conservation impact</div><h2>Water saved over time</h2></div><span class="muted">Last 7 days</span></div>
+        <div class="chart-wrap"><canvas id="savedChart"></canvas></div>
+      </article>
+      <article class="card" id="qrPanel">
+        <div class="card-head"><div><div class="eyebrow">Quick access</div><h2>Zone QR generator</h2><div class="subtle">Print a scannable location link for any zone.</div></div></div>
+        <div class="field"><label for="qrZone">Reporting zone</label><select id="qrZone"><option value="">Loading…</option></select></div>
+        <div class="actions" style="margin-top:13px"><button class="button secondary" id="makeQr">Generate QR card</button><button class="button ghost" id="downloadQrPng" disabled>Download PNG</button><button class="button ghost" id="downloadQrPdf" disabled>Download PDF</button></div>
+        <div id="qrCard" class="qr-card" hidden><div id="qrCanvas"></div><strong id="qrTitle"></strong><small>Scan to report a leak at this location</small></div>
+      </article>
+    </section>
+    <section class="card" style="margin-top:18px">
+      <div class="card-head"><div><div class="eyebrow">Response queue</div><h2>Ticket management</h2><div class="subtle">Assign field technicians and monitor resolution status.</div></div>
+        <div class="filters"><select id="statusFilter" aria-label="Filter by status"><option value="">All statuses</option><option>REPORTED</option><option>ASSIGNED</option><option>IN_PROGRESS</option><option>RESOLVED</option></select><select id="buildingFilter" aria-label="Filter by building"><option value="">All buildings</option></select></div>
+      </div>
+      <div class="table-wrap"><table><thead><tr><th>Ticket</th><th>Location</th><th>Issue</th><th>Severity</th><th>Status</th><th>Reported</th><th>Technician</th><th>Action</th></tr></thead><tbody id="reportRows"><tr><td colspan="8" class="muted">Loading tickets…</td></tr></tbody></table></div>
+    </section>
+    <footer class="footer">Operational data is based on reported and resolved maintenance tickets.</footer>
+  </main>
+  <dialog id="assignDialog"><div class="card-head"><div><div class="eyebrow">Dispatch</div><h2>Assign technician</h2><div class="subtle" id="assignTicketLabel"></div></div><button class="button secondary small" id="closeAssign">Close</button></div>
+    <form id="assignForm"><input type="hidden" id="assignReportId"><div class="field"><label for="technicianSelect">Technician</label><select id="technicianSelect" required></select></div><div class="actions" style="margin-top:17px"><button class="button" type="submit">Save assignment</button></div></form>
+  </dialog>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.2/html2pdf.bundle.min.js"></script>
+  <script src="/js/common.js"></script><script src="/js/admin.js"></script>
+</body>
+</html>
