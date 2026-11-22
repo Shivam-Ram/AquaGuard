@@ -27,6 +27,34 @@ const API = {
   }
 };
 
+const THEME_STORAGE_KEY = "aquaguard-theme";
+
+function applyTheme(theme, persist = false) {
+  const activeTheme = theme === "dark" ? "dark" : "light";
+  document.documentElement.dataset.theme = activeTheme;
+  if (persist) localStorage.setItem(THEME_STORAGE_KEY, activeTheme);
+  document.querySelector('meta[name="theme-color"]')?.setAttribute(
+    "content", activeTheme === "dark" ? "#0B192C" : "#F0F7FF");
+  document.querySelectorAll("[data-theme-toggle]").forEach(button => {
+    const darkMode = activeTheme === "dark";
+    button.setAttribute("aria-pressed", String(darkMode));
+    button.setAttribute("aria-label", `Switch to ${darkMode ? "light" : "dark"} mode`);
+    button.querySelector(".theme-toggle-icon").textContent = darkMode ? "☀" : "☾";
+    button.querySelector(".theme-toggle-label").textContent = darkMode ? "Light mode" : "Dark mode";
+  });
+  if (persist) {
+    document.dispatchEvent(new CustomEvent("aquaguard:themechange", { detail: { theme: activeTheme } }));
+  }
+}
+
+applyTheme(localStorage.getItem(THEME_STORAGE_KEY) || "light");
+document.querySelectorAll("[data-theme-toggle]").forEach(button => {
+  button.addEventListener("click", () => {
+    const nextTheme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+    applyTheme(nextTheme, true);
+  });
+});
+
 function readCookie(name) {
   const entry = document.cookie.split("; ").find(value => value.startsWith(`${name}=`));
   return entry ? decodeURIComponent(entry.slice(name.length + 1)) : null;
@@ -63,4 +91,8 @@ function severityClass(value) {
 
 function statusLabel(status) {
   return String(status || "").replaceAll("_", " ");
+}
+
+function statusClass(status) {
+  return String(status || "").toLowerCase();
 }

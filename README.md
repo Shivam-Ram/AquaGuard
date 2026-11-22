@@ -36,6 +36,7 @@ Set strong passwords, configure TLS and backups, and disable demo seeding for pr
 - `admin.html`: review KPIs, map, charts, tickets, assign technicians, print zone QR cards, and export a PDF sustainability audit.
 - `technician.html`: view assigned work, begin work, and resolve it only with an after-photo.
 - Public QR links use `/?zone=<zone-slug>`.
+- The frontend defaults to the Water-Tech Light palette; the navbar toggle switches to a saved Dark theme.
 
 ## API overview
 

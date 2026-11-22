@@ -8,10 +8,10 @@ function ticketMarkup(report) {
     ? `<button class="button" data-start="${report.id}">Start work</button>`
     : inProgress
       ? `<form class="resolve-form actions" data-resolve="${report.id}"><input class="proof" type="file" name="afterImage" accept="image/jpeg,image/png,image/webp" required aria-label="Resolution proof photo"><button class="button" type="submit">Resolve with proof</button></form>`
-      : resolved ? `<span class="badge">✓ Resolved</span>` : `<span class="badge medium">Awaiting assignment</span>`;
+      : resolved       ? `<span class="badge resolved">✓ Resolved</span>` : `<span class="badge reported">Awaiting assignment</span>`;
   return `<article class="card work-card">
     <div>
-      <div class="actions"><span class="ticket">${escapeHtml(report.trackingCode)}</span><span class="badge ${severityClass(report.severity)}">${escapeHtml(report.severity)}</span><span class="badge">${escapeHtml(statusLabel(report.status))}</span></div>
+      <div class="actions"><span class="ticket">${escapeHtml(report.trackingCode)}</span><span class="badge ${severityClass(report.severity)}">${escapeHtml(report.severity)}</span><span class="badge ${statusClass(report.status)}">${escapeHtml(statusLabel(report.status))}</span></div>
       <h2 style="margin-top:11px">${escapeHtml(report.locationZone.buildingName)} · ${escapeHtml(report.locationZone.floor)} floor</h2>
       <div class="subtle">${escapeHtml(report.locationZone.zoneName)} · ${escapeHtml(statusLabel(report.leakType))}</div>
       <p class="subtle">${escapeHtml(report.description)}</p>

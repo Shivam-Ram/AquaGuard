@@ -20,7 +20,8 @@ function renderTracker(report) {
     `<div class="step ${index <= current ? "done" : ""}">${statusLabel(status)}</div>`).join("");
   document.querySelector("#trackingResult").innerHTML = `
     <div class="metric-row"><div><span class="muted">Ticket</span><br><strong class="ticket">${escapeHtml(report.trackingCode)}</strong></div>
-      <span class="badge ${severityClass(report.severity)}">${escapeHtml(report.severity)}</span></div>
+      <span class="badge ${severityClass(report.severity)}">${escapeHtml(report.severity)}</span>
+        <span class="badge ${statusClass(report.status)}">${escapeHtml(statusLabel(report.status))}</span></div>
     <div class="timeline" aria-label="Ticket status">${steps}</div>
     <div class="subtle">${escapeHtml(report.locationZone.buildingName)} · ${escapeHtml(report.locationZone.floor)} floor · ${escapeHtml(report.locationZone.zoneName)}</div>
     <div class="subtle" style="margin-top:7px">Current status: <strong>${escapeHtml(statusLabel(report.status))}</strong> · Reported ${escapeHtml(formatDate(report.createdAt))}</div>

@@ -10,14 +10,44 @@ let buildingChart;
 let savedChart;
 const incidentMarkers = L.layerGroup().addTo(adminMap);
 
-const chartOptions = {
-  responsive: true, maintainAspectRatio: false,
-  plugins: { legend: { labels: { color: "#b3c8bf" } } },
+function themeColor(name) {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+}
+
+function chartOptions() {
+  const text = themeColor("--chart-text");
+  const grid = themeColor("--chart-grid");
+  return {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { labels: { color: text } } },
   scales: {
-    x: { ticks: { color: "#91aaa0" }, grid: { color: "#203a32" } },
-    y: { beginAtZero: true, ticks: { color: "#91aaa0" }, grid: { color: "#203a32" } }
-  }
-};
+      x: { ticks: { color: text }, grid: { color: grid } },
+      y: { beginAtZero: true, ticks: { color: text }, grid: { color: grid } }
+    }
+  };
+}
+
+function updateChartTheme() {
+  const text = themeColor("--chart-text");
+  const grid = themeColor("--chart-grid");
+  const accent = themeColor("--accent");
+  const fill = themeColor("--chart-fill");
+  [buildingChart, savedChart].filter(Boolean).forEach(chart => {
+    chart.options.scales.x.ticks.color = text;
+    chart.options.scales.x.grid.color = grid;
+    chart.options.scales.y.ticks.color = text;
+    chart.options.scales.y.grid.color = grid;
+    if (chart.options.plugins.legend.labels) chart.options.plugins.legend.labels.color = text;
+    chart.data.datasets.forEach(dataset => {
+      if (chart === buildingChart) dataset.backgroundColor = accent;
+      else {
+        dataset.borderColor = accent;
+        dataset.backgroundColor = fill;
+      }
+    });
+    chart.update("none");
+  });
+}
 
 function renderRows() {
   const status = document.querySelector("#statusFilter").value;
@@ -30,7 +60,7 @@ function renderRows() {
       <td>${escapeHtml(report.locationZone.buildingName)}<div class="muted">${escapeHtml(report.locationZone.floor)} · ${escapeHtml(report.locationZone.zoneName)}</div></td>
       <td>${escapeHtml(statusLabel(report.leakType))}<div class="muted">${Number(report.estimatedLitersPerHour).toLocaleString()} L/hr</div></td>
       <td><span class="badge ${severityClass(report.severity)}">${escapeHtml(report.severity)}</span></td>
-      <td>${escapeHtml(statusLabel(report.status))}</td><td>${escapeHtml(formatDate(report.createdAt))}</td>
+      <td><span class="badge ${statusClass(report.status)}">${escapeHtml(statusLabel(report.status))}</span></td><td>${escapeHtml(formatDate(report.createdAt))}</td>
       <td>${escapeHtml(report.assignedTechnicianName || "Unassigned")}</td>
       <td>${report.status !== "RESOLVED" ? `<button class="button secondary small" data-assign="${report.id}">Assign</button>` : "—"}</td>
     </tr>`).join("") : `<tr><td colspan="8" class="muted">No tickets match these filters.</td></tr>`;
@@ -40,7 +70,8 @@ function renderRows() {
 function renderMap(activeReports) {
   incidentMarkers.clearLayers();
   activeReports.forEach(report => {
-    const color = report.severity === "CRITICAL" ? "#ff7777" : report.severity === "MEDIUM" ? "#ffc971" : "#78e2b2";
+    const color = report.severity === "CRITICAL" ? themeColor("--status-critical")
+      : report.severity === "MEDIUM" ? themeColor("--status-medium") : themeColor("--status-low");
     L.circleMarker([report.locationZone.latitude, report.locationZone.longitude], {
       radius: report.severity === "CRITICAL" ? 11 : 8, color, fillColor: color, fillOpacity: .78, weight: 2
     }).bindPopup(`<strong>${escapeHtml(report.trackingCode)} · ${escapeHtml(report.severity)}</strong><br>${escapeHtml(report.locationZone.buildingName)}<br>${escapeHtml(statusLabel(report.status))}`)
@@ -56,18 +87,18 @@ function renderCharts(dashboard) {
     data: {
       labels: dashboard.leaksByBuilding.map(item => item.building),
       datasets: [{ label: "Reported leaks", data: dashboard.leaksByBuilding.map(item => item.count),
-        backgroundColor: "#78e2b2", borderRadius: 7 }]
+        backgroundColor: themeColor("--accent"), borderRadius: 7 }]
     },
-    options: { ...chartOptions, plugins: { legend: { display: false } } }
+    options: { ...chartOptions(), plugins: { legend: { display: false } } }
   });
   savedChart = new Chart(document.querySelector("#savedChart"), {
     type: "line",
     data: {
       labels: dashboard.waterSavedOverTime.map(item => new Date(`${item.date}T00:00:00`).toLocaleDateString([], { month: "short", day: "numeric" })),
       datasets: [{ label: "Liters saved", data: dashboard.waterSavedOverTime.map(item => item.litersSaved),
-        borderColor: "#78e2b2", backgroundColor: "#78e2b233", fill: true, tension: .35, pointRadius: 4 }]
+        borderColor: themeColor("--accent"), backgroundColor: themeColor("--chart-fill"), fill: true, tension: .35, pointRadius: 4 }]
     },
-    options: chartOptions
+    options: chartOptions()
   });
 }
 
@@ -158,12 +189,18 @@ document.querySelector("#downloadQrPdf").addEventListener("click", () => {
 });
 
 document.querySelector("#auditButton").addEventListener("click", () => {
+  const pageBackground = themeColor("--page");
   html2pdf().set({
     margin: [8, 8, 8, 8], filename: "aquaguard-sustainability-audit.pdf",
     image: { type: "jpeg", quality: .96 },
-    html2canvas: { scale: 1.4, useCORS: true, backgroundColor: "#071311" },
+    html2canvas: { scale: 1.4, useCORS: true, backgroundColor: pageBackground },
     jsPDF: { unit: "mm", format: "a4", orientation: "landscape" }
   }).from(document.querySelector("#auditContent")).save();
+});
+
+document.addEventListener("aquaguard:themechange", () => {
+  updateChartTheme();
+  renderMap(reports.filter(report => report.status !== "RESOLVED"));
 });
 
 loadAdmin();

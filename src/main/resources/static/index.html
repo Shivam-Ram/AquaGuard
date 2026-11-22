@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#071311">
+  <meta name="theme-color" content="#F0F7FF">
   <title>AquaGuard — Report a leak</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
@@ -17,6 +17,7 @@
       </a>
       <nav class="nav" aria-label="Main navigation">
         <a href="#report">Report a leak</a><a href="#track">Track ticket</a><a href="/login.html">Staff sign in ↗</a>
+        <button class="button secondary small theme-toggle" type="button" data-theme-toggle aria-pressed="false"><span class="theme-toggle-icon" aria-hidden="true">☾</span><span class="theme-toggle-label">Dark mode</span></button>
       </nav>
     </header>
 
@@ -33,7 +34,7 @@
       <article class="card">
         <div class="card-head">
           <div><div class="eyebrow">Quick report · no account needed</div><h2>Tell us what’s happening</h2><div class="subtle">Share the details and we’ll route it to a technician.</div></div>
-          <span class="badge">● Open reporting</span>
+          <span class="badge open">● Open reporting</span>
         </div>
         <div id="reportNotice" class="notice" role="status" aria-live="polite"></div>
         <form id="reportForm" class="form-grid" enctype="multipart/form-data">
