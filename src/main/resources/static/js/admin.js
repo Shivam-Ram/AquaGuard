@@ -166,17 +166,20 @@ function openInspect(reportId) {
     ${report.reviewNote ? `<div class="inspect-field full"><span>Previous review note</span><strong>${escapeHtml(report.reviewNote)}</strong></div>` : ""}`;
   document.querySelector("#beforePhotoPanel").innerHTML =
     photoMarkup(report.beforeImageUrl, "No before photo was attached.", "Before photo of reported leak");
+  const hasAfterImage = typeof report.afterImageUrl === "string" && report.afterImageUrl.trim() !== "";
   document.querySelector("#afterPhotoPanel").innerHTML =
-    photoMarkup(report.afterImageUrl, "No technician proof photo was submitted.", "Technician after-repair proof");
+    photoMarkup(hasAfterImage ? report.afterImageUrl : null,
+      "No technician proof photo was submitted.", "Technician after-repair proof");
 
   const decisionControls = document.querySelector("#decisionControls");
-  const canDecide = report.status === "PENDING_VERIFICATION" && Boolean(report.afterImageUrl);
-  decisionControls.hidden = !report.afterImageUrl && report.status !== "PENDING_VERIFICATION";
+  const canDecide = report.status === "PENDING_VERIFICATION"
+    || (hasAfterImage && report.status !== "RESOLVED");
+  decisionControls.hidden = !hasAfterImage && report.status !== "PENDING_VERIFICATION";
   document.querySelector("#reviewNote").value = "";
   document.querySelector("#approveTicket").disabled = !canDecide;
   document.querySelector("#redoTicket").disabled = !canDecide;
   document.querySelector("#decisionHint").textContent = canDecide
-    ? "Inspect the proof photo before approving or requesting another repair."
+    ? "Review the technician's proof photo above and approve or request a redo."
     : report.status === "PENDING_VERIFICATION"
       ? "The ticket is awaiting review, but no proof photo is attached."
       : "Decision actions become available after proof is submitted for verification.";

@@ -189,6 +189,23 @@ class WaterprojectApplicationTests {
 	@Test
 	@Transactional
 	@WithMockUser(username = "admin@aquaguard.local", roles = "ADMIN")
+	void adminCanApproveAnActiveTicketWithProofOutsidePendingVerification() throws Exception {
+		LeakReport report = reports.findByTrackingCodeIgnoreCase("WTR-1003").orElseThrow();
+		report.setStatus(LeakStatus.IN_PROGRESS);
+		report.setAfterImageUrl("/uploads/test-proof.png");
+
+		mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+						.post("/api/admin/reports/" + report.getId() + "/approve")
+						.with(csrf())
+						.contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+						.content("{\"reviewNote\":null}"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.status").value("RESOLVED"));
+	}
+
+	@Test
+	@Transactional
+	@WithMockUser(username = "admin@aquaguard.local", roles = "ADMIN")
 	void adminCanRequestRedoAndTechnicianQueueIncludesReviewNoteFirst() throws Exception {
 		LeakReport report = reports.findByTrackingCodeIgnoreCase("WTR-1003").orElseThrow();
 		report.setStatus(LeakStatus.PENDING_VERIFICATION);
@@ -210,6 +227,46 @@ class WaterprojectApplicationTests {
 				.andExpect(jsonPath("$[0].trackingCode").value("WTR-1003"))
 				.andExpect(jsonPath("$[0].status").value("REDO_REQUIRED"))
 				.andExpect(jsonPath("$[0].reviewNote").value("Pipe joint still dripping, please re-seal."));
+	}
+
+	@Test
+	@Transactional
+	@WithMockUser(username = "admin@aquaguard.local", roles = "ADMIN")
+	void adminCanRequestRedoForAnActiveTicketWithProofOutsidePendingVerification() throws Exception {
+		LeakReport report = reports.findByTrackingCodeIgnoreCase("WTR-1003").orElseThrow();
+		report.setStatus(LeakStatus.IN_PROGRESS);
+		report.setAfterImageUrl("/uploads/test-proof.png");
+
+		mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+						.post("/api/admin/reports/" + report.getId() + "/redo")
+						.with(csrf())
+						.contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+						.content("{\"reviewNote\":\"Please re-seal the joint.\"}"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.status").value("REDO_REQUIRED"))
+				.andExpect(jsonPath("$.reviewNote").value("Please re-seal the joint."));
+	}
+
+	@Test
+	@Transactional
+	@WithMockUser(username = "admin@aquaguard.local", roles = "ADMIN")
+	void resolvedTicketsCannotBeApprovedOrReturnedForRedo() throws Exception {
+		LeakReport report = reports.findByTrackingCodeIgnoreCase("WTR-1004").orElseThrow();
+		report.setStatus(LeakStatus.RESOLVED);
+		report.setAfterImageUrl("/uploads/test-proof.png");
+
+		mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+						.post("/api/admin/reports/" + report.getId() + "/approve")
+						.with(csrf())
+						.contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+						.content("{\"reviewNote\":null}"))
+				.andExpect(status().isConflict());
+		mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+						.post("/api/admin/reports/" + report.getId() + "/redo")
+						.with(csrf())
+						.contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+						.content("{\"reviewNote\":\"Please re-check.\"}"))
+				.andExpect(status().isConflict());
 	}
 
 	@Test

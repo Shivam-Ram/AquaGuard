@@ -167,9 +167,9 @@ public class AquaguardService {
     @Transactional
     public ReportView approve(Long reportId, String reviewNote) {
         LeakReport report = getReport(reportId);
-        if (report.getStatus() != LeakStatus.PENDING_VERIFICATION || report.getAfterImageUrl() == null) {
+        if (!isReviewable(report)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Only tickets with submitted proof can be approved.");
+                    "Only tickets awaiting verification or with an active proof can be approved.");
         }
         String note = reviewNote == null ? null : reviewNote.trim();
         if (note != null && note.length() > 2000) {
@@ -190,9 +190,9 @@ public class AquaguardService {
     @Transactional
     public ReportView requestRedo(Long reportId, String reviewNote) {
         LeakReport report = getReport(reportId);
-        if (report.getStatus() != LeakStatus.PENDING_VERIFICATION || report.getAfterImageUrl() == null) {
+        if (!isReviewable(report)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Only tickets with submitted proof can be returned for redo.");
+                    "Only tickets awaiting verification or with an active proof can be returned for redo.");
         }
         String note = requiredText(reviewNote, "Review note", 2000);
         report.setReviewNote(note);
@@ -200,6 +200,12 @@ public class AquaguardService {
         report.setTotalLitersSaved(BigDecimal.ZERO);
         report.setStatus(LeakStatus.REDO_REQUIRED);
         return ReportView.from(report);
+    }
+
+    private static boolean isReviewable(LeakReport report) {
+        return report.getStatus() == LeakStatus.PENDING_VERIFICATION
+                || (report.getAfterImageUrl() != null && !report.getAfterImageUrl().isBlank()
+                && report.getStatus() != LeakStatus.RESOLVED);
     }
 
     @Transactional(readOnly = true)
