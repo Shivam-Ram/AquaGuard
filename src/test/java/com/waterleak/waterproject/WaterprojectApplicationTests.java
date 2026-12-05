@@ -1,6 +1,9 @@
 package com.waterleak.waterproject;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.MethodOrderer;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.TestMethodOrder;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -14,12 +17,22 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import org.springframework.mock.web.MockMultipartFile;
 import com.waterleak.waterproject.model.LocationZone;
+import com.waterleak.waterproject.model.LeakReport;
+import com.waterleak.waterproject.model.LeakStatus;
 import com.waterleak.waterproject.repository.LocationZoneRepository;
+import com.waterleak.waterproject.repository.LeakReportRepository;
+import com.waterleak.waterproject.service.ImageStorageService;
+import com.jayway.jsonpath.JsonPath;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import org.springframework.transaction.annotation.Transactional;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import org.springframework.test.web.servlet.MvcResult;
 
 @SpringBootTest
 @AutoConfigureMockMvc
+@TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 @org.springframework.test.context.TestPropertySource(properties = {
 		"spring.datasource.url=jdbc:h2:mem:aquaguard;MODE=MySQL;DB_CLOSE_DELAY=-1",
 		"spring.datasource.driver-class-name=org.h2.Driver",
@@ -32,12 +45,17 @@ class WaterprojectApplicationTests {
 	private MockMvc mockMvc;
 	@Autowired
 	private LocationZoneRepository zones;
+	@Autowired
+	private LeakReportRepository reports;
+	@Autowired
+	private ImageStorageService imageStorage;
 
 	@Test
 	void contextLoads() {
 	}
 
 	@Test
+	@Order(1)
 	void publicZonesAndTrackingAreAvailableWithoutLogin() throws Exception {
 		mockMvc.perform(get("/"))
 				.andExpect(status().isOk())
@@ -146,5 +164,84 @@ class WaterprojectApplicationTests {
 		mockMvc.perform(get("/api/admin/dashboard"))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.activeLeaks").value(9));
+	}
+
+	@Test
+	@Transactional
+	@WithMockUser(username = "admin@aquaguard.local", roles = "ADMIN")
+	void adminCanApprovePendingProofAndRecordWaterSavings() throws Exception {
+		LeakReport report = reports.findByTrackingCodeIgnoreCase("WTR-1003").orElseThrow();
+		report.setStatus(LeakStatus.PENDING_VERIFICATION);
+		report.setAfterImageUrl("/uploads/test-proof.png");
+
+		mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+						.post("/api/admin/reports/" + report.getId() + "/approve")
+						.with(csrf())
+						.contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+						.content("{\"reviewNote\":\"Seal checked and repair verified.\"}"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.status").value("RESOLVED"))
+				.andExpect(jsonPath("$.reviewNote").value("Seal checked and repair verified."))
+				.andExpect(jsonPath("$.resolvedAt").isNotEmpty())
+				.andExpect(jsonPath("$.totalLitersSaved").value(org.hamcrest.Matchers.greaterThan(0.0)));
+	}
+
+	@Test
+	@Transactional
+	@WithMockUser(username = "admin@aquaguard.local", roles = "ADMIN")
+	void adminCanRequestRedoAndTechnicianQueueIncludesReviewNoteFirst() throws Exception {
+		LeakReport report = reports.findByTrackingCodeIgnoreCase("WTR-1003").orElseThrow();
+		report.setStatus(LeakStatus.PENDING_VERIFICATION);
+		report.setAfterImageUrl("/uploads/test-proof.png");
+
+		mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+						.post("/api/admin/reports/" + report.getId() + "/redo")
+						.with(csrf())
+						.contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+						.content("{\"reviewNote\":\"Pipe joint still dripping, please re-seal.\"}"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.status").value("REDO_REQUIRED"))
+				.andExpect(jsonPath("$.reviewNote").value("Pipe joint still dripping, please re-seal."));
+
+		mockMvc.perform(get("/api/technician/reports").with(
+						org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors
+								.user("liam@aquaguard.local").roles("TECHNICIAN")))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$[0].trackingCode").value("WTR-1003"))
+				.andExpect(jsonPath("$[0].status").value("REDO_REQUIRED"))
+				.andExpect(jsonPath("$[0].reviewNote").value("Pipe joint still dripping, please re-seal."));
+	}
+
+	@Test
+	void adminReviewEndpointsRequireCsrf() throws Exception {
+		mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+						.post("/api/admin/reports/1/redo")
+						.with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors
+								.user("admin@aquaguard.local").roles("ADMIN"))
+						.contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+						.content("{\"reviewNote\":\"Please inspect the repair.\"}"))
+				.andExpect(status().isForbidden());
+	}
+
+	@Test
+	@Transactional
+	void technicianProofUploadEntersPendingVerification() throws Exception {
+		LeakReport report = reports.findByTrackingCodeIgnoreCase("WTR-1003").orElseThrow();
+		MockMultipartFile proof = new MockMultipartFile("afterImage", "repair.jpg", "image/jpeg",
+				new byte[] {(byte) 0xff, (byte) 0xd8, (byte) 0xff});
+		MvcResult result = mockMvc.perform(multipart("/api/technician/reports/" + report.getId() + "/resolve")
+						.file(proof)
+						.with(csrf())
+						.with(user("liam@aquaguard.local").roles("TECHNICIAN")))
+				.andReturn();
+		String imageUrl = JsonPath.read(result.getResponse().getContentAsString(), "$.afterImageUrl");
+		Path storedProof = imageStorage.getUploadDirectory().resolve(imageUrl.substring("/uploads/".length()));
+		try {
+			status().isOk().match(result);
+			jsonPath("$.status").value("PENDING_VERIFICATION").match(result);
+			jsonPath("$.afterImageUrl").isNotEmpty().match(result);
+		} finally {
+			Files.deleteIfExists(storedProof);
+		}
 	}
 }

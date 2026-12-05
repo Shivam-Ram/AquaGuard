@@ -34,7 +34,8 @@ Set strong passwords, configure TLS and backups, and disable demo seeding for pr
 
 - `index.html`: submit a quick report using a saved zone or a custom location, set a custom pin by map click/GPS, attach an image, upvote a duplicate active ticket, and track status by code.
 - `admin.html`: review KPIs, map, charts, tickets, assign technicians, print zone QR cards, and export a PDF sustainability audit.
-- `technician.html`: view assigned work, begin work, and resolve it only with an after-photo.
+- `technician.html`: view assigned work, submit after-photo proof for admin verification, and handle redo requests with the admin's review note.
+- Admins can inspect before/after photos, approve verified repairs, or send proofs back for redo from the command dashboard.
 - Public QR links use `/?zone=<zone-slug>`.
 - The frontend defaults to the Water-Tech Light palette; the navbar toggle switches to a saved Dark theme.
 - Report confirmations include copyable ticket links; recent tickets are saved locally on the current device and can be reopened through `/?track=<tracking-code>`.

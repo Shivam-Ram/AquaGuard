@@ -32,8 +32,10 @@ public class LeakReport {
     @Column(length = 500)
     private String afterImageUrl;
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 20)
+    @Column(nullable = false, length = 30)
     private LeakStatus status;
+    @Column(length = 2000)
+    private String reviewNote;
     @Column(nullable = false)
     private int upvoteCount;
     @ManyToOne(fetch = FetchType.LAZY)
@@ -78,12 +80,14 @@ public class LeakReport {
     public String getBeforeImageUrl() { return beforeImageUrl; }
     public String getAfterImageUrl() { return afterImageUrl; }
     public LeakStatus getStatus() { return status; }
+    public String getReviewNote() { return reviewNote; }
     public int getUpvoteCount() { return upvoteCount; }
     public UserAccount getAssignedTechnician() { return assignedTechnician; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getResolvedAt() { return resolvedAt; }
     public BigDecimal getTotalLitersSaved() { return totalLitersSaved; }
     public void setStatus(LeakStatus status) { this.status = status; }
+    public void setReviewNote(String reviewNote) { this.reviewNote = reviewNote; }
     public void setUpvoteCount(int upvoteCount) { this.upvoteCount = upvoteCount; }
     public void setAssignedTechnician(UserAccount assignedTechnician) { this.assignedTechnician = assignedTechnician; }
     public void setAfterImageUrl(String afterImageUrl) { this.afterImageUrl = afterImageUrl; }

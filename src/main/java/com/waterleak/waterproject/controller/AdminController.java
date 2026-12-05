@@ -37,5 +37,16 @@ public class AdminController {
         return service.assign(reportId, request.technicianId());
     }
 
+    @PostMapping("/reports/{reportId}/approve")
+    public ReportView approve(@PathVariable Long reportId, @RequestBody(required = false) ReviewRequest request) {
+        return service.approve(reportId, request == null ? null : request.reviewNote());
+    }
+
+    @PostMapping("/reports/{reportId}/redo")
+    public ReportView requestRedo(@PathVariable Long reportId, @RequestBody ReviewRequest request) {
+        return service.requestRedo(reportId, request == null ? null : request.reviewNote());
+    }
+
     public record AssignRequest(Long technicianId) {}
+    public record ReviewRequest(String reviewNote) {}
 }

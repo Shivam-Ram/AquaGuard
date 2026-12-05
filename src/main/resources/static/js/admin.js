@@ -54,17 +54,36 @@ function renderRows() {
   const building = document.querySelector("#buildingFilter").value;
   const visible = reports.filter(report => (!status || report.status === status) &&
     (!building || report.locationZone.buildingName === building));
+  const actionButtons = report => {
+    if (report.status === "REPORTED") {
+      return `<button class="button secondary small" data-assign="${report.id}">Assign</button>`;
+    }
+    if (["ASSIGNED", "IN_PROGRESS", "REDO_REQUIRED"].includes(report.status)) {
+      return `<div class="actions"><button class="button secondary small" data-assign="${report.id}">Reassign</button><button class="button ghost small" data-check="${report.id}">Check</button></div>`;
+    }
+    if (report.status === "PENDING_VERIFICATION") {
+      return `<button class="button small review-action" data-check="${report.id}">Check Proof</button>`;
+    }
+    return `<button class="button ghost small" data-view="${report.id}">View</button>`;
+  };
+  const statusBadge = report => {
+    if (report.status === "PENDING_VERIFICATION") return `<span class="badge needs-review">Needs Review</span>`;
+    if (report.status === "REDO_REQUIRED") return `<span class="badge redo-requested">Redo Required</span>`;
+    return `<span class="badge ${statusClass(report.status)}">${escapeHtml(statusLabel(report.status))}</span>`;
+  };
   document.querySelector("#reportRows").innerHTML = visible.length ? visible.map(report => `
     <tr>
       <td><span class="ticket">${escapeHtml(report.trackingCode)}</span><div class="muted">${report.upvoteCount} supporter${report.upvoteCount === 1 ? "" : "s"}</div></td>
       <td>${escapeHtml(report.locationZone.buildingName)}<div class="muted">${escapeHtml(report.locationZone.floor)} · ${escapeHtml(report.locationZone.zoneName)}</div></td>
       <td>${escapeHtml(statusLabel(report.leakType))}<div class="muted">${Number(report.estimatedLitersPerHour).toLocaleString()} L/hr</div></td>
       <td><span class="badge ${severityClass(report.severity)}">${escapeHtml(report.severity)}</span></td>
-      <td><span class="badge ${statusClass(report.status)}">${escapeHtml(statusLabel(report.status))}</span></td><td>${escapeHtml(formatDate(report.createdAt))}</td>
+      <td>${statusBadge(report)}</td><td>${escapeHtml(formatDate(report.createdAt))}</td>
       <td>${escapeHtml(report.assignedTechnicianName || "Unassigned")}</td>
-      <td>${report.status !== "RESOLVED" ? `<button class="button secondary small" data-assign="${report.id}">Assign</button>` : "—"}</td>
+      <td>${actionButtons(report)}</td>
     </tr>`).join("") : `<tr><td colspan="8" class="muted">No tickets match these filters.</td></tr>`;
   document.querySelectorAll("[data-assign]").forEach(button => button.addEventListener("click", () => openAssign(button.dataset.assign)));
+  document.querySelectorAll("[data-check], [data-view]").forEach(button =>
+    button.addEventListener("click", () => openInspect(button.dataset.check || button.dataset.view)));
 }
 
 function renderMap(activeReports) {
@@ -120,6 +139,51 @@ function openAssign(reportId) {
   document.querySelector("#assignDialog").showModal();
 }
 
+function photoMarkup(url, fallback, alt) {
+  return url
+    ? `<img src="${escapeHtml(url)}" alt="${escapeHtml(alt)}">`
+    : `<div class="proof-photo-fallback">${escapeHtml(fallback)}</div>`;
+}
+
+function openInspect(reportId) {
+  const report = reports.find(item => String(item.id) === String(reportId));
+  if (!report) return;
+  document.querySelector("#inspectTicketLabel").textContent =
+    `${report.trackingCode} · ${report.locationZone.buildingName}`;
+  document.querySelector("#inspectMetadata").innerHTML = `
+    <div class="inspect-field"><span>Tracking code</span><strong>${escapeHtml(report.trackingCode)}</strong></div>
+    <div class="inspect-field"><span>Location</span><strong>${escapeHtml(report.locationZone.buildingName)} · ${escapeHtml(report.locationZone.floor)} · ${escapeHtml(report.locationZone.zoneName)}</strong></div>
+    <div class="inspect-field"><span>Leak type</span><strong>${escapeHtml(statusLabel(report.leakType))}</strong></div>
+    <div class="inspect-field"><span>Severity</span><strong>${escapeHtml(report.severity)}</strong></div>
+    <div class="inspect-field"><span>Estimated flow</span><strong>${Number(report.estimatedLitersPerHour).toLocaleString()} L/hr</strong></div>
+    <div class="inspect-field"><span>Supporters</span><strong>${report.upvoteCount}</strong></div>
+    <div class="inspect-field"><span>Reporter</span><strong>${escapeHtml(report.reporterName)}</strong></div>
+    <div class="inspect-field"><span>Assigned technician</span><strong>${escapeHtml(report.assignedTechnicianName || "Unassigned")}</strong></div>
+    <div class="inspect-field"><span>Status</span><strong>${escapeHtml(report.status === "PENDING_VERIFICATION" ? "Needs Review" : statusLabel(report.status))}</strong></div>
+    <div class="inspect-field"><span>Reported</span><strong>${escapeHtml(formatDate(report.createdAt))}</strong></div>
+    <div class="inspect-field"><span>Resolved</span><strong>${escapeHtml(formatDate(report.resolvedAt))}</strong></div>
+    <div class="inspect-field full"><span>Description</span><strong>${escapeHtml(report.description)}</strong></div>
+    ${report.reviewNote ? `<div class="inspect-field full"><span>Previous review note</span><strong>${escapeHtml(report.reviewNote)}</strong></div>` : ""}`;
+  document.querySelector("#beforePhotoPanel").innerHTML =
+    photoMarkup(report.beforeImageUrl, "No before photo was attached.", "Before photo of reported leak");
+  document.querySelector("#afterPhotoPanel").innerHTML =
+    photoMarkup(report.afterImageUrl, "No technician proof photo was submitted.", "Technician after-repair proof");
+
+  const decisionControls = document.querySelector("#decisionControls");
+  const canDecide = report.status === "PENDING_VERIFICATION" && Boolean(report.afterImageUrl);
+  decisionControls.hidden = !report.afterImageUrl && report.status !== "PENDING_VERIFICATION";
+  document.querySelector("#reviewNote").value = "";
+  document.querySelector("#approveTicket").disabled = !canDecide;
+  document.querySelector("#redoTicket").disabled = !canDecide;
+  document.querySelector("#decisionHint").textContent = canDecide
+    ? "Inspect the proof photo before approving or requesting another repair."
+    : report.status === "PENDING_VERIFICATION"
+      ? "The ticket is awaiting review, but no proof photo is attached."
+      : "Decision actions become available after proof is submitted for verification.";
+  document.querySelector("#inspectNotice").className = "notice";
+  document.querySelector("#inspectDialog").showModal();
+}
+
 async function loadAdmin() {
   try {
     const [dashboard, allReports, team, allZones] = await Promise.all([
@@ -144,6 +208,7 @@ async function loadAdmin() {
 document.querySelector("#statusFilter").addEventListener("change", renderRows);
 document.querySelector("#buildingFilter").addEventListener("change", renderRows);
 document.querySelector("#closeAssign").addEventListener("click", () => document.querySelector("#assignDialog").close());
+document.querySelector("#closeInspect").addEventListener("click", () => document.querySelector("#inspectDialog").close());
 document.querySelector("#assignForm").addEventListener("submit", async event => {
   event.preventDefault();
   const reportId = document.querySelector("#assignReportId").value;
@@ -155,6 +220,48 @@ document.querySelector("#assignForm").addEventListener("submit", async event => 
     await loadAdmin();
   } catch (error) {
     showNotice(adminNotice, error.message, "error");
+  }
+});
+
+document.querySelector("#approveTicket").addEventListener("click", async () => {
+  const reportId = document.querySelector("#inspectTicketLabel").textContent.split(" · ")[0];
+  const report = reports.find(item => item.trackingCode === reportId);
+  if (!report) return;
+  const button = document.querySelector("#approveTicket");
+  button.disabled = true;
+  try {
+    await API.request(`/api/admin/reports/${report.id}/approve`,
+      API.json("POST", { reviewNote: document.querySelector("#reviewNote").value.trim() || null }));
+    document.querySelector("#inspectDialog").close();
+    showNotice(adminNotice, `${report.trackingCode} approved and marked resolved.`, "success");
+    await loadAdmin();
+  } catch (error) {
+    showNotice(document.querySelector("#inspectNotice"), error.message, "error");
+    button.disabled = false;
+  }
+});
+
+document.querySelector("#redoTicket").addEventListener("click", async () => {
+  const reviewNote = document.querySelector("#reviewNote").value.trim();
+  const notice = document.querySelector("#inspectNotice");
+  if (!reviewNote) {
+    showNotice(notice, "Add a review note so the technician knows what needs to be corrected.", "error");
+    document.querySelector("#reviewNote").focus();
+    return;
+  }
+  const trackingCode = document.querySelector("#inspectTicketLabel").textContent.split(" · ")[0];
+  const report = reports.find(item => item.trackingCode === trackingCode);
+  if (!report) return;
+  const button = document.querySelector("#redoTicket");
+  button.disabled = true;
+  try {
+    await API.request(`/api/admin/reports/${report.id}/redo`, API.json("POST", { reviewNote }));
+    document.querySelector("#inspectDialog").close();
+    showNotice(adminNotice, `${report.trackingCode} returned to the technician for a redo.`, "success");
+    await loadAdmin();
+  } catch (error) {
+    showNotice(notice, error.message, "error");
+    button.disabled = false;
   }
 });
 

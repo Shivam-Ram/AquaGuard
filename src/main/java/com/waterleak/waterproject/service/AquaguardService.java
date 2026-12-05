@@ -23,7 +23,8 @@ import java.util.stream.Collectors;
 @Service
 public class AquaguardService {
     private static final List<LeakStatus> ACTIVE_STATUSES =
-            List.of(LeakStatus.REPORTED, LeakStatus.ASSIGNED, LeakStatus.IN_PROGRESS);
+            List.of(LeakStatus.REPORTED, LeakStatus.ASSIGNED, LeakStatus.IN_PROGRESS,
+                    LeakStatus.PENDING_VERIFICATION, LeakStatus.REDO_REQUIRED);
     private static final Map<LeakType, Double> LITERS_PER_HOUR = Map.of(
             LeakType.DRIPPING_TAP, 3.0,
             LeakType.BURST_PIPE, 1500.0,
@@ -126,7 +127,9 @@ public class AquaguardService {
         UserAccount technician = userByEmail(email);
         List<LeakReport> assigned = reports.findAllByAssignedTechnicianIdOrderByCreatedAtAsc(technician.getId());
         return assigned.stream()
-                .sorted(Comparator.comparingInt((LeakReport report) -> severityPriority(report.getSeverity()))
+                .sorted(Comparator.comparingInt((LeakReport report) ->
+                                report.getStatus() == LeakStatus.REDO_REQUIRED ? 0 : 1)
+                        .thenComparingInt(report -> severityPriority(report.getSeverity()))
                         .thenComparing(LeakReport::getCreatedAt))
                 .map(ReportView::from).toList();
     }
@@ -148,18 +151,54 @@ public class AquaguardService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "An after-photo is required to resolve a ticket.");
         }
         LeakReport report = getAssignedReport(reportId, email);
-        if (report.getStatus() != LeakStatus.IN_PROGRESS) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Move this ticket to in progress before resolving it.");
+        if (report.getStatus() != LeakStatus.IN_PROGRESS && report.getStatus() != LeakStatus.REDO_REQUIRED) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Only in-progress or redo-requested tickets can submit repair proof.");
         }
         String savedImage = images.store(afterImage);
+        report.setAfterImageUrl(savedImage);
+        report.setResolvedAt(null);
+        report.setTotalLitersSaved(BigDecimal.ZERO);
+        report.setReviewNote(null);
+        report.setStatus(LeakStatus.PENDING_VERIFICATION);
+        return ReportView.from(report);
+    }
+
+    @Transactional
+    public ReportView approve(Long reportId, String reviewNote) {
+        LeakReport report = getReport(reportId);
+        if (report.getStatus() != LeakStatus.PENDING_VERIFICATION || report.getAfterImageUrl() == null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Only tickets with submitted proof can be approved.");
+        }
+        String note = reviewNote == null ? null : reviewNote.trim();
+        if (note != null && note.length() > 2000) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Review notes must be at most 2000 characters.");
+        }
         Instant resolvedAt = Instant.now();
-        double openHours = Math.max(0, Duration.between(report.getCreatedAt(), resolvedAt).toMillis() / 3_600_000d);
+        double openHours = Math.max(0,
+                Duration.between(report.getCreatedAt(), resolvedAt).toMillis() / 3_600_000d);
         BigDecimal savedLiters = BigDecimal.valueOf(openHours * report.getEstimatedLitersPerHour())
                 .setScale(2, RoundingMode.HALF_UP);
-        report.setAfterImageUrl(savedImage);
+        report.setReviewNote(note == null || note.isBlank() ? null : note);
         report.setResolvedAt(resolvedAt);
         report.setTotalLitersSaved(savedLiters);
         report.setStatus(LeakStatus.RESOLVED);
+        return ReportView.from(report);
+    }
+
+    @Transactional
+    public ReportView requestRedo(Long reportId, String reviewNote) {
+        LeakReport report = getReport(reportId);
+        if (report.getStatus() != LeakStatus.PENDING_VERIFICATION || report.getAfterImageUrl() == null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Only tickets with submitted proof can be returned for redo.");
+        }
+        String note = requiredText(reviewNote, "Review note", 2000);
+        report.setReviewNote(note);
+        report.setResolvedAt(null);
+        report.setTotalLitersSaved(BigDecimal.ZERO);
+        report.setStatus(LeakStatus.REDO_REQUIRED);
         return ReportView.from(report);
     }
 

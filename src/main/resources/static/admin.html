@@ -46,14 +46,29 @@
     </section>
     <section class="card" style="margin-top:18px">
       <div class="card-head"><div><div class="eyebrow">Response queue</div><h2>Ticket management</h2><div class="subtle">Assign field technicians and monitor resolution status.</div></div>
-        <div class="filters"><select id="statusFilter" aria-label="Filter by status"><option value="">All statuses</option><option>REPORTED</option><option>ASSIGNED</option><option>IN_PROGRESS</option><option>RESOLVED</option></select><select id="buildingFilter" aria-label="Filter by building"><option value="">All buildings</option></select></div>
+        <div class="filters"><select id="statusFilter" aria-label="Filter by status"><option value="">All statuses</option><option>REPORTED</option><option>ASSIGNED</option><option>IN_PROGRESS</option><option>PENDING_VERIFICATION</option><option>REDO_REQUIRED</option><option>RESOLVED</option></select><select id="buildingFilter" aria-label="Filter by building"><option value="">All buildings</option></select></div>
       </div>
       <div class="table-wrap"><table><thead><tr><th>Ticket</th><th>Location</th><th>Issue</th><th>Severity</th><th>Status</th><th>Reported</th><th>Technician</th><th>Action</th></tr></thead><tbody id="reportRows"><tr><td colspan="8" class="muted">Loading tickets…</td></tr></tbody></table></div>
     </section>
-    <footer class="footer">Operational data is based on reported and resolved maintenance tickets.</footer>
+    <footer class="footer">Repair proofs remain pending until an administrator verifies the work.</footer>
   </main>
   <dialog id="assignDialog"><div class="card-head"><div><div class="eyebrow">Dispatch</div><h2>Assign technician</h2><div class="subtle" id="assignTicketLabel"></div></div><button class="button secondary small" id="closeAssign">Close</button></div>
     <form id="assignForm"><input type="hidden" id="assignReportId"><div class="field"><label for="technicianSelect">Technician</label><select id="technicianSelect" required></select></div><div class="actions" style="margin-top:17px"><button class="button" type="submit">Save assignment</button></div></form>
+  </dialog>
+  <dialog id="inspectDialog" class="inspect-dialog" aria-labelledby="inspectHeading">
+    <div class="card-head"><div><div class="eyebrow">Quality verification</div><h2 id="inspectHeading">Inspect ticket</h2><div class="subtle" id="inspectTicketLabel"></div></div><button class="button secondary small" id="closeInspect" type="button">Close</button></div>
+    <div id="inspectNotice" class="notice" role="status"></div>
+    <div id="inspectMetadata" class="inspect-metadata"></div>
+    <div class="photo-comparison">
+      <article class="photo-panel"><h3>Before Photo <span>(Reported Issue)</span></h3><div id="beforePhotoPanel" class="proof-photo-fallback">No before photo was attached.</div></article>
+      <article class="photo-panel"><h3>After Photo <span>(Technician Proof)</span></h3><div id="afterPhotoPanel" class="proof-photo-fallback">No technician proof photo was submitted.</div></article>
+    </div>
+    <section id="decisionControls" class="decision-controls" hidden>
+      <div class="field"><label for="reviewNote">Review note <span id="reviewNoteHelp" class="muted">Optional for approval; required to request redo.</span></label>
+        <textarea id="reviewNote" maxlength="2000" placeholder="Share verification feedback with the technician…"></textarea></div>
+      <div id="decisionHint" class="subtle"></div>
+      <div class="actions"><button id="approveTicket" class="button" type="button">Approve &amp; Mark Resolved</button><button id="redoTicket" class="button danger" type="button">Reject / Request Redo</button></div>
+    </section>
   </dialog>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>

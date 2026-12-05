@@ -7,7 +7,7 @@ import java.time.Instant;
 public record ReportView(Long id, String trackingCode, String reporterName, ZoneView locationZone,
                          String leakType, String severity, double estimatedLitersPerHour,
                          String description, String beforeImageUrl, String afterImageUrl, String status,
-                         int upvoteCount, Long assignedTechnicianId, String assignedTechnicianName,
+                         String reviewNote, int upvoteCount, Long assignedTechnicianId, String assignedTechnicianName,
                          Instant createdAt, Instant resolvedAt, BigDecimal totalLitersSaved) {
     public static ReportView from(LeakReport report) {
         return new ReportView(
@@ -15,7 +15,7 @@ public record ReportView(Long id, String trackingCode, String reporterName, Zone
                 ZoneView.from(report.getLocationZone()), report.getLeakType().name(),
                 report.getSeverity().name(), report.getEstimatedLitersPerHour(),
                 report.getDescription(), report.getBeforeImageUrl(), report.getAfterImageUrl(),
-                report.getStatus().name(), report.getUpvoteCount(),
+                report.getStatus().name(), report.getReviewNote(), report.getUpvoteCount(),
                 report.getAssignedTechnician() == null ? null : report.getAssignedTechnician().getId(),
                 report.getAssignedTechnician() == null ? null : report.getAssignedTechnician().getName(),
                 report.getCreatedAt(), report.getResolvedAt(), report.getTotalLitersSaved());

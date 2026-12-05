@@ -80,17 +80,25 @@ document.querySelector("#useGpsLocation").addEventListener("click", () => {
 });
 
 function renderTracker(report) {
-  const states = ["REPORTED", "ASSIGNED", "IN_PROGRESS", "RESOLVED"];
-  const current = states.indexOf(report.status);
-  const steps = states.map((status, index) =>
-    `<div class="step ${index <= current ? "done" : ""}">${statusLabel(status)}</div>`).join("");
+  const states = [
+    { status: "REPORTED", label: "Reported" },
+    { status: "ASSIGNED", label: "Assigned" },
+    { status: "IN_PROGRESS", label: "In progress" },
+    { status: "PENDING_VERIFICATION", label: "Repair Completed — Awaiting Admin Verification" },
+    { status: "REDO_REQUIRED", label: "Re-inspection / Follow-up Repair in Progress" },
+    { status: "RESOLVED", label: "Resolved" }
+  ];
+  const current = states.findIndex(state => state.status === report.status);
+  const steps = states.map((state, index) =>
+    `<div class="step ${index <= current ? "done" : ""}">${escapeHtml(state.label)}</div>`).join("");
+  const currentLabel = states.find(state => state.status === report.status)?.label || statusLabel(report.status);
   document.querySelector("#trackingResult").innerHTML = `
     <div class="metric-row"><div><span class="muted">Ticket</span><br><strong class="ticket">${escapeHtml(report.trackingCode)}</strong></div>
       <span class="badge ${severityClass(report.severity)}">${escapeHtml(report.severity)}</span>
         <span class="badge ${statusClass(report.status)}">${escapeHtml(statusLabel(report.status))}</span></div>
     <div class="timeline" aria-label="Ticket status">${steps}</div>
     <div class="subtle">${escapeHtml(report.locationZone.buildingName)} · ${escapeHtml(report.locationZone.floor)} floor · ${escapeHtml(report.locationZone.zoneName)}</div>
-    <div class="subtle" style="margin-top:7px">Current status: <strong>${escapeHtml(statusLabel(report.status))}</strong> · Reported ${escapeHtml(formatDate(report.createdAt))}</div>
+    <div class="subtle" style="margin-top:7px">Current status: <strong>${escapeHtml(currentLabel)}</strong> · Reported ${escapeHtml(formatDate(report.createdAt))}</div>
     ${report.assignedTechnicianName ? `<div class="subtle">Assigned to ${escapeHtml(report.assignedTechnicianName)}</div>` : ""}
     ${report.afterImageUrl ? `<div style="margin-top:12px"><img src="${escapeHtml(report.afterImageUrl)}" alt="Resolution proof" style="max-width:170px;border-radius:10px"></div>` : ""}
     ${report.status === "RESOLVED" ? `<div class="metric-row"><span class="muted">Water saved</span><strong>${Number(report.totalLitersSaved).toLocaleString()} L</strong></div>` : ""}
