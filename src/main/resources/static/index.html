@@ -79,7 +79,22 @@
           <div class="card-head"><div><div class="eyebrow">Ticket lookup</div><h2>Track a report</h2><div class="subtle">Enter the code shared after submission.</div></div></div>
           <form id="trackForm" class="tracking-search"><input class="input" id="trackingCode" placeholder="e.g. WTR-1001" aria-label="Tracking code" required><button class="button secondary" type="submit">Track</button></form>
           <div id="trackNotice" class="notice" role="status" aria-live="polite"></div>
+          <section id="reportConfirmation" class="report-confirmation" role="status" aria-live="polite" hidden>
+            <div class="confirmation-kicker">Report saved · keep this for updates</div>
+            <div class="confirmation-code-row"><strong id="confirmationTrackingCode"></strong><span id="confirmationSeverity" class="badge"></span></div>
+            <div class="confirmation-detail"><span class="confirmation-label">Location</span><strong id="confirmationLocation"></strong></div>
+            <div class="confirmation-detail"><span class="confirmation-label">Leak type</span><strong id="confirmationLeakType"></strong></div>
+            <div class="confirmation-actions">
+              <button id="copyTrackingCode" class="button secondary small" type="button">Copy Tracking Code</button>
+              <button id="copyTrackingLink" class="button small" type="button">Copy Direct Tracking Link</button>
+            </div>
+            <p class="confirmation-helper">Save this code or link somewhere safe so you can check live repair updates anytime.</p>
+          </section>
           <div id="trackingResult"></div>
+          <section class="recent-reports" aria-labelledby="recentReportsHeading">
+            <div class="recent-heading"><h3 id="recentReportsHeading">Your Recent Reports on This Device</h3><span class="muted">Saved only on this device</span></div>
+            <div id="recentReportsList" class="recent-report-list"></div>
+          </section>
         </article>
       </div>
     </section>

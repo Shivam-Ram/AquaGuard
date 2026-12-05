@@ -20,6 +20,7 @@ L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
 }).addTo(map);
 let allZones = [];
 let customMarker = null;
+const recentReportsKey = "aquaguard_recent_tickets";
 
 function chooseZone(zone) {
   zoneSelect.value = String(zone.id);
@@ -96,6 +97,133 @@ function renderTracker(report) {
     <div class="subtle" style="margin-top:10px">Supporters: ${report.upvoteCount}</div>`;
 }
 
+function getRecentReports() {
+  const saved = localStorage.getItem(recentReportsKey);
+  if (!saved) return [];
+  const parsed = JSON.parse(saved);
+  if (!Array.isArray(parsed)) throw new Error("Recent reports storage has an invalid format.");
+  return parsed.filter(item => item && typeof item.trackingCode === "string"
+      && typeof item.locationLabel === "string" && typeof item.leakType === "string")
+    .slice(0, 10);
+}
+
+function renderRecentReports() {
+  const list = document.querySelector("#recentReportsList");
+  const recent = getRecentReports();
+  if (recent.length === 0) {
+    list.innerHTML = `<span class="recent-empty">Tickets you submit or upvote will appear here.</span>`;
+    return;
+  }
+  list.innerHTML = recent.map(item => {
+    const [building, ...spot] = item.locationLabel.split(" · ");
+    const shortLocation = spot.length ? `${building}/${spot[spot.length - 1]}` : building;
+    return `<button class="button secondary small recent-report-badge" type="button"
+        data-recent-ticket="${escapeHtml(item.trackingCode)}"
+        title="${escapeHtml(`${item.locationLabel} · ${item.timestamp || ""}`)}">
+      ${escapeHtml(item.trackingCode)} · ${escapeHtml(shortLocation)} (${escapeHtml(statusLabel(item.leakType))})
+    </button>`;
+  }).join("");
+  list.querySelectorAll("[data-recent-ticket]").forEach(button => {
+    button.addEventListener("click", () => trackTicket(button.dataset.recentTicket, { scroll: true }));
+  });
+}
+
+function saveRecentReport(report) {
+  const locationLabel = [
+    report.locationZone.buildingName,
+    report.locationZone.floor,
+    report.locationZone.zoneName
+  ].join(" · ");
+  const entry = {
+    trackingCode: report.trackingCode,
+    locationLabel,
+    leakType: report.leakType,
+    severity: report.severity,
+    timestamp: new Date().toISOString()
+  };
+  const recent = getRecentReports().filter(item =>
+    item.trackingCode.toUpperCase() !== entry.trackingCode.toUpperCase());
+  localStorage.setItem(recentReportsKey, JSON.stringify([entry, ...recent].slice(0, 10)));
+  renderRecentReports();
+}
+
+function showConfirmation(report, action) {
+  const confirmation = document.querySelector("#reportConfirmation");
+  document.querySelector("#confirmationTrackingCode").textContent = report.trackingCode;
+  document.querySelector("#confirmationLocation").textContent = [
+    report.locationZone.buildingName,
+    report.locationZone.floor,
+    report.locationZone.zoneName
+  ].join(" · ");
+  document.querySelector("#confirmationLeakType").textContent = statusLabel(report.leakType);
+  const severity = document.querySelector("#confirmationSeverity");
+  severity.textContent = report.severity;
+  severity.className = `badge ${severityClass(report.severity)}`;
+  confirmation.querySelector(".confirmation-kicker").textContent =
+    action === "upvoted" ? "Existing report confirmed · save this for updates" : "Report saved · keep this for updates";
+  confirmation.hidden = false;
+}
+
+async function copyConfirmationValue(value, button) {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(value);
+    } else {
+      const input = document.createElement("textarea");
+      input.value = value;
+      input.setAttribute("readonly", "");
+      input.style.position = "fixed";
+      input.style.opacity = "0";
+      document.body.append(input);
+      input.select();
+      const copied = document.execCommand("copy");
+      input.remove();
+      if (!copied) throw new Error("Clipboard access is unavailable.");
+    }
+    const originalLabel = button.dataset.originalLabel || button.textContent;
+    button.dataset.originalLabel = originalLabel;
+    button.textContent = "Copied!";
+    window.setTimeout(() => { button.textContent = originalLabel; }, 1800);
+  } catch (error) {
+    showNotice(trackerNotice, `Could not copy to clipboard: ${error.message}`, "error");
+  }
+}
+
+async function trackTicket(trackingCode, { updateUrl = true, scroll = false } = {}) {
+  const code = trackingCode.trim();
+  if (!code) return;
+  const input = document.querySelector("#trackingCode");
+  input.value = code;
+  document.querySelector("#trackingResult").innerHTML = "";
+  const confirmation = document.querySelector("#reportConfirmation");
+  if (document.querySelector("#confirmationTrackingCode").textContent !== code) {
+    confirmation.hidden = true;
+  }
+  if (updateUrl) {
+    history.replaceState(null, "", `/?track=${encodeURIComponent(code)}`);
+  }
+  try {
+    const report = await API.request(`/api/reports/${encodeURIComponent(code)}`);
+    renderTracker(report);
+    trackerNotice.className = "notice";
+  } catch (error) {
+    showNotice(trackerNotice, error.message, "error");
+  }
+  if (scroll) document.querySelector("#track").scrollIntoView({ behavior: "smooth" });
+}
+
+function showReportSuccess(report, action) {
+  try {
+    saveRecentReport(report);
+  } catch (error) {
+    showNotice(trackerNotice, `Ticket saved, but recent history could not be updated: ${error.message}`, "error");
+  }
+  showConfirmation(report, action);
+  document.querySelector("#trackingCode").value = report.trackingCode;
+  renderTracker(report);
+  document.querySelector("#track").scrollIntoView({ behavior: "smooth" });
+}
+
 async function loadZones() {
   allZones = await API.request("/api/zones");
   zoneSelect.innerHTML = `<option value="">Choose a location</option>` + allZones.map(zone =>
@@ -155,9 +283,7 @@ document.querySelector("#reportForm").addEventListener("submit", async event => 
   try {
     const response = await API.request("/api/reports", { method: "POST", body: formData });
     showNotice(notice, `Report submitted. Your tracking code is ${response.trackingCode}.`, "success");
-    document.querySelector("#trackingCode").value = response.trackingCode;
-    renderTracker(response);
-    document.querySelector("#track").scrollIntoView({ behavior: "smooth" });
+    showReportSuccess(response, "submitted");
     form.reset();
     zoneSelect.dispatchEvent(new Event("change"));
     document.querySelector("#estimate").textContent = "—";
@@ -166,8 +292,7 @@ document.querySelector("#reportForm").addEventListener("submit", async event => 
       try {
         const existing = await API.request(`/api/reports/${encodeURIComponent(error.data.existingTrackingCode)}/upvote`, { method: "POST" });
         showNotice(notice, `Existing report ${existing.trackingCode} upvoted. Thank you for confirming it.`, "success");
-        document.querySelector("#trackingCode").value = existing.trackingCode;
-        renderTracker(existing);
+        showReportSuccess(existing, "upvoted");
       } catch (upvoteError) {
         showNotice(notice, upvoteError.message, "error");
       }
@@ -181,15 +306,32 @@ document.querySelector("#reportForm").addEventListener("submit", async event => 
 
 document.querySelector("#trackForm").addEventListener("submit", async event => {
   event.preventDefault();
-  document.querySelector("#trackingResult").innerHTML = "";
-  try {
-    const code = document.querySelector("#trackingCode").value.trim();
-    const report = await API.request(`/api/reports/${encodeURIComponent(code)}`);
-    renderTracker(report);
-    trackerNotice.className = "notice";
-  } catch (error) {
-    showNotice(trackerNotice, error.message, "error");
-  }
+  await trackTicket(document.querySelector("#trackingCode").value);
 });
 
-loadZones().catch(error => showNotice(notice, `Locations could not be loaded: ${error.message}`, "error"));
+document.querySelector("#copyTrackingCode").addEventListener("click", event => {
+  const code = document.querySelector("#confirmationTrackingCode").textContent;
+  if (code) copyConfirmationValue(code, event.currentTarget);
+});
+
+document.querySelector("#copyTrackingLink").addEventListener("click", event => {
+  const code = document.querySelector("#confirmationTrackingCode").textContent;
+  if (!code) return;
+  const url = new URL("/", window.location.origin);
+  url.searchParams.set("track", code);
+  copyConfirmationValue(url.toString(), event.currentTarget);
+});
+
+document.addEventListener("DOMContentLoaded", () => {
+  try {
+    renderRecentReports();
+  } catch (error) {
+    showNotice(trackerNotice, `Recent reports could not be loaded: ${error.message}`, "error");
+  }
+  loadZones().catch(error => showNotice(notice, `Locations could not be loaded: ${error.message}`, "error"));
+  const trackingCode = new URLSearchParams(window.location.search).get("track");
+  if (trackingCode) {
+    document.querySelector("#trackingCode").value = trackingCode;
+    trackTicket(trackingCode, { updateUrl: false, scroll: true });
+  }
+});

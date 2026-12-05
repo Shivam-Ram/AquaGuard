@@ -37,6 +37,7 @@ Set strong passwords, configure TLS and backups, and disable demo seeding for pr
 - `technician.html`: view assigned work, begin work, and resolve it only with an after-photo.
 - Public QR links use `/?zone=<zone-slug>`.
 - The frontend defaults to the Water-Tech Light palette; the navbar toggle switches to a saved Dark theme.
+- Report confirmations include copyable ticket links; recent tickets are saved locally on the current device and can be reopened through `/?track=<tracking-code>`.
 
 ## API overview
 
