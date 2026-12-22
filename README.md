@@ -31,8 +31,7 @@ Useful environment variables:
 Set strong passwords, configure TLS and backups, and disable demo seeding for production. The application uses same-origin requests; it does not require permissive CORS.
 
 
-## 🌐 Live Demo
-Check out the live application here: [AquaGuard Live](https://aquaguard.duckdns.org)
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-AquaGuard-0077b6?style=for-the-badge&logo=google-chrome&logoColor=white)](https://aquaguard.duckdns.org)
 
 
 ## Workflows
