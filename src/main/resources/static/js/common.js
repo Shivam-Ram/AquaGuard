@@ -11,12 +11,14 @@ const API = {
     }
     const response = await fetch(url, requestOptions);
     const contentType = response.headers.get("content-type") || "";
-    const data = contentType.includes("application/json") ? await response.json() : null;
+    const data = contentType.includes("application/json") || contentType.includes("+json")
+      ? await response.json() : null;
     if (!response.ok) {
       if (response.status === 401 || response.status === 403) {
         window.location.href = "/login.html";
       }
-      const error = new Error(data?.message || response.statusText || "The request could not be completed.");
+      const message = data?.message || data?.error || `Request failed (HTTP ${response.status}).`;
+      const error = new Error(message);
       error.data = data;
       throw error;
     }
@@ -95,4 +97,111 @@ function statusLabel(status) {
 
 function statusClass(status) {
   return String(status || "").toLowerCase();
+}
+
+function initSectionNavigation() {
+  const toggle = document.querySelector("[data-section-nav-toggle]");
+  const drawer = document.querySelector("#sectionNavDrawer");
+  const backdrop = document.querySelector("[data-section-nav-backdrop]");
+  const closeButton = document.querySelector("[data-section-nav-close]");
+  if (!toggle || !drawer || !backdrop || !closeButton) return;
+
+  const viewSwitcher = drawer.hasAttribute("data-section-view-switcher");
+  const links = [...drawer.querySelectorAll("[data-section-link]")];
+  const targets = links.map(link => document.getElementById(link.hash.slice(1))).filter(Boolean);
+
+  function setActiveSection(id, allSections = false) {
+    links.forEach(link => {
+      const active = allSections
+        ? link.hasAttribute("data-section-all")
+        : !link.hasAttribute("data-section-all") && link.hash === `#${id}`;
+      if (active) link.setAttribute("aria-current", "location");
+      else link.removeAttribute("aria-current");
+    });
+  }
+
+  function closeDrawer(restoreFocus = true) {
+    toggle.setAttribute("aria-expanded", "false");
+    drawer.setAttribute("aria-hidden", "true");
+    drawer.inert = true;
+    drawer.classList.remove("open");
+    backdrop.hidden = true;
+    if (restoreFocus) toggle.focus();
+  }
+
+  function openDrawer() {
+    toggle.setAttribute("aria-expanded", "true");
+    drawer.setAttribute("aria-hidden", "false");
+    drawer.inert = false;
+    drawer.classList.add("open");
+    backdrop.hidden = false;
+    closeButton.focus();
+  }
+
+  toggle.addEventListener("click", openDrawer);
+  closeButton.addEventListener("click", () => closeDrawer());
+  backdrop.addEventListener("click", () => closeDrawer());
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape" && toggle.getAttribute("aria-expanded") === "true") {
+      closeDrawer();
+    }
+  });
+  links.forEach(link => link.addEventListener("click", event => {
+    if (viewSwitcher) {
+      event.preventDefault();
+      const allSections = link.hasAttribute("data-section-all");
+      const target = allSections ? null : document.getElementById(link.hash.slice(1));
+      if (!allSections && !target) {
+        closeDrawer();
+        return;
+      }
+      targets.forEach(section => {
+        section.hidden = !allSections && section !== target;
+      });
+      setActiveSection(target?.id, allSections);
+      history.replaceState(null, "", `${location.pathname}${location.search}${link.hash}`);
+      closeDrawer(allSections);
+      if (target) {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        target.focus({ preventScroll: true });
+      }
+      window.dispatchEvent(new CustomEvent("aquaguard:sectionschange", {
+        detail: { sectionId: target?.id || null, all: allSections }
+      }));
+      return;
+    }
+
+    const target = document.getElementById(link.hash.slice(1));
+    if (!target) {
+      closeDrawer();
+      return;
+    }
+    event.preventDefault();
+    history.replaceState(null, "", `${location.pathname}${location.search}${link.hash}`);
+    setActiveSection(target.id);
+    target.scrollIntoView({ behavior: "smooth", block: "start" });
+    closeDrawer(false);
+    target.focus({ preventScroll: true });
+  }));
+
+  if (viewSwitcher) return;
+
+  let scrollPending = false;
+  function updateActiveSection() {
+    scrollPending = false;
+    const threshold = window.scrollY + 100;
+    let activeTarget = targets[0];
+    targets.forEach(target => {
+      if (target.getBoundingClientRect().top + window.scrollY <= threshold) activeTarget = target;
+    });
+    if (activeTarget) setActiveSection(activeTarget.id);
+  }
+  function scheduleActiveSectionUpdate() {
+    if (scrollPending) return;
+    scrollPending = true;
+    window.requestAnimationFrame(updateActiveSection);
+  }
+  window.addEventListener("scroll", scheduleActiveSectionUpdate, { passive: true });
+  window.addEventListener("resize", scheduleActiveSectionUpdate);
+  updateActiveSection();
 }

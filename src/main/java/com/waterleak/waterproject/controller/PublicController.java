@@ -1,9 +1,10 @@
 package com.waterleak.waterproject.controller;
 
 import com.waterleak.waterproject.dto.ReportView;
+import com.waterleak.waterproject.dto.ReportDuplicateCheckView;
 import com.waterleak.waterproject.dto.ZoneView;
 import com.waterleak.waterproject.service.AquaguardService;
-import com.waterleak.waterproject.service.AquaguardService.DuplicateActiveLeakException;
+import com.waterleak.waterproject.service.AquaguardService.RecentlyResolvedLeakException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -27,6 +28,21 @@ public class PublicController {
         return service.zones();
     }
 
+    @GetMapping("/reports/duplicates")
+    public ReportDuplicateCheckView checkReportDuplicates(
+            @RequestParam(required = false) Long zoneId,
+            @RequestParam(required = false) Long locationZoneId,
+            @RequestParam(required = false) String customBuilding,
+            @RequestParam(required = false) String customFloor,
+            @RequestParam(required = false) String customZone,
+            @RequestParam(required = false) Double latitude,
+            @RequestParam(required = false) Double longitude,
+            @RequestParam String leakType) {
+        Long selectedZoneId = selectZoneId(zoneId, locationZoneId);
+        return service.checkReportDuplicates(selectedZoneId, customBuilding, customFloor, customZone,
+                latitude, longitude, leakType);
+    }
+
     @PostMapping(value = "/reports", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ReportView createReport(@RequestParam String reporterName,
                                    @RequestParam(required = false) Long zoneId,
@@ -39,14 +55,11 @@ public class PublicController {
                                    @RequestParam String leakType,
                                    @RequestParam String severity,
                                    @RequestParam String description,
+                                   @RequestParam(defaultValue = "false") boolean confirmRecentlyResolved,
                                    @RequestParam(required = false) MultipartFile beforeImage) {
-        if (zoneId != null && locationZoneId != null && !zoneId.equals(locationZoneId)) {
-            throw new org.springframework.web.server.ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "The selected location zone is ambiguous.");
-        }
-        Long selectedZoneId = locationZoneId == null ? zoneId : locationZoneId;
+        Long selectedZoneId = selectZoneId(zoneId, locationZoneId);
         return service.createReport(reporterName, selectedZoneId, customBuilding, customFloor, customZone,
-                latitude, longitude, leakType, severity, description, beforeImage);
+                latitude, longitude, leakType, severity, description, confirmRecentlyResolved, beforeImage);
     }
 
     @GetMapping("/reports/{trackingCode}")
@@ -59,10 +72,18 @@ public class PublicController {
         return service.upvote(trackingCode);
     }
 
-    @ExceptionHandler(DuplicateActiveLeakException.class)
-    public ResponseEntity<Map<String, String>> duplicateLeak(DuplicateActiveLeakException exception) {
+    @ExceptionHandler(RecentlyResolvedLeakException.class)
+    public ResponseEntity<Map<String, Object>> recentlyResolvedLeak(RecentlyResolvedLeakException exception) {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of(
                 "message", exception.getMessage(),
-                "existingTrackingCode", exception.getTrackingCode()));
+                "recentlyResolvedTicket", exception.getRecentlyResolvedTicket()));
+    }
+
+    private static Long selectZoneId(Long zoneId, Long locationZoneId) {
+        if (zoneId != null && locationZoneId != null && !zoneId.equals(locationZoneId)) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "The selected location zone is ambiguous.");
+        }
+        return locationZoneId == null ? zoneId : locationZoneId;
     }
 }

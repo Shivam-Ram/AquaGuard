@@ -1,21 +1,42 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>AquaGuard — Technician portal</title>
   <script src="https://cdn.tailwindcss.com"></script><link rel="stylesheet" href="/css/app.css">
 </head>
 <body>
   <main class="shell">
-    <header class="topbar"><a class="brand" href="/"><span class="brand-mark">≈</span><span>AquaGuard<small>Field response</small></span></a>
-      <nav class="nav"><a href="/">Public report</a><a href="/admin.html">Command dashboard</a><button class="button secondary small theme-toggle" type="button" data-theme-toggle aria-pressed="false"><span class="theme-toggle-icon" aria-hidden="true">☾</span><span class="theme-toggle-label">Dark mode</span></button><form action="/logout" method="post"><button class="button secondary small">Sign out</button></form></nav>
+    <header class="topbar drawer-topbar"><a class="brand" href="/"><span class="brand-mark">≈</span><span>AquaGuard<small>Field response</small></span></a>
+      <nav class="nav" aria-label="Main navigation"><button class="button secondary section-nav-toggle" type="button" data-section-nav-toggle aria-label="Open section navigation" aria-expanded="false" aria-controls="sectionNavDrawer">☰</button></nav>
     </header>
     <section class="card-head"><div><div class="eyebrow">Assigned work</div><h1 style="font-size:clamp(34px,5vw,54px)">Technician portal</h1><div class="subtle">Prioritized field tickets. Upload proof after the repair is complete.</div></div>
       <button class="button secondary" id="refreshTickets">↻ Refresh tickets</button></section>
     <div id="techNotice" class="notice" role="status"></div>
-    <section id="ticketList" class="grid" aria-live="polite"><article class="card muted">Loading assigned tickets…</article></section>
+    <section class="section-anchor tech-work-section" id="section-active-assignments" tabindex="-1" aria-labelledby="activeAssignmentsHeading">
+      <div class="card-head"><div><div class="eyebrow">Work queue</div><h2 id="activeAssignmentsHeading">Active assignments</h2></div></div>
+      <div id="ticketList" class="grid" aria-label="Active assigned tickets" aria-live="polite"><article class="card muted">Loading assigned tickets…</article></div>
+    </section>
+    <section class="section-anchor tech-work-section" id="section-completed-history" tabindex="-1" aria-labelledby="completedHistoryHeading" hidden>
+      <div class="card-head"><div><div class="eyebrow">Completed work</div><h2 id="completedHistoryHeading">Completed / History</h2></div></div>
+      <div id="completedTicketList" class="grid" aria-label="Completed tickets" aria-live="polite"><article class="card muted">Loading completed tickets…</article></div>
+    </section>
     <footer class="footer">Every completion needs an after-photo. Water savings are recorded after admin approval.</footer>
   </main>
+  <button class="section-nav-backdrop" type="button" data-section-nav-backdrop aria-label="Close section navigation" hidden></button>
+  <aside class="section-nav-drawer" id="sectionNavDrawer" data-section-view-switcher aria-label="Section navigation" aria-hidden="true" inert>
+    <div class="section-nav-header"><strong>Technician sections</strong><button class="button secondary section-nav-close" type="button" data-section-nav-close aria-label="Close section navigation">×</button></div>
+    <nav class="section-nav-links">
+      <a class="section-nav-link" data-section-link href="#section-active-assignments" aria-current="location">Active Assignments</a>
+      <a class="section-nav-link" data-section-link href="#section-completed-history">Completed / History</a>
+      <a class="section-nav-link section-nav-all" data-section-link data-section-all href="#all-sections">All Sections</a>
+    </nav>
+    <div class="section-nav-actions" aria-label="Technician actions">
+      <a class="section-nav-action" href="/index.html">Public report</a>
+      <button class="button secondary theme-toggle" type="button" data-theme-toggle aria-pressed="false"><span class="theme-toggle-icon" aria-hidden="true">☾</span><span class="theme-toggle-label">Dark mode</span></button>
+      <form action="/logout" method="post"><button class="button secondary" type="submit">Sign out</button></form>
+    </div>
+  </aside>
   <script src="/js/common.js"></script><script src="/js/technician.js"></script>
 </body>
 </html>

@@ -24,6 +24,25 @@ public class LocationZoneService {
     @Transactional
     public LocationZone resolveForReport(Long zoneId, String customBuilding, String customFloor,
                                          String customZone, Double latitude, Double longitude) {
+        ReportLocation location = describeForDuplicateCheck(
+                zoneId, customBuilding, customFloor, customZone, latitude, longitude);
+        if (zoneId != null) {
+            return zones.findByIdForUpdate(zoneId)
+                    .orElseThrow(() -> new ResponseStatusException(
+                            HttpStatus.BAD_REQUEST, "Choose a valid location zone."));
+        }
+
+        return zones.findFirstByBuildingNameIgnoreCaseAndFloorIgnoreCaseAndZoneNameIgnoreCase(
+                        location.buildingName(), location.floor(), location.zoneName())
+                .orElseGet(() -> zones.save(new LocationZone(
+                        location.buildingName(), location.floor(), location.zoneName(),
+                        location.latitude(), location.longitude(),
+                        newQrCodeSlug(location.buildingName(), location.floor(), location.zoneName()))));
+    }
+
+    @Transactional(readOnly = true)
+    public ReportLocation describeForDuplicateCheck(Long zoneId, String customBuilding, String customFloor,
+                                                    String customZone, Double latitude, Double longitude) {
         boolean hasCustomFields = hasText(customBuilding) || hasText(customFloor) || hasText(customZone)
                 || latitude != null || longitude != null;
         if (zoneId != null) {
@@ -31,9 +50,11 @@ public class LocationZoneService {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                         "Choose a predefined zone or provide a custom location, not both.");
             }
-            return zones.findByIdForUpdate(zoneId)
+            LocationZone zone = zones.findById(zoneId)
                     .orElseThrow(() -> new ResponseStatusException(
                             HttpStatus.BAD_REQUEST, "Choose a valid location zone."));
+            return new ReportLocation(zone.getId(), zone.getBuildingName(), zone.getFloor(), zone.getZoneName(),
+                    zone.getLatitude(), zone.getLongitude());
         }
 
         String building = requiredText(customBuilding, "Custom building / area name", 120);
@@ -49,11 +70,11 @@ public class LocationZoneService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Enter valid map coordinates.");
         }
 
-        return zones.findFirstByBuildingNameIgnoreCaseAndFloorIgnoreCaseAndZoneNameIgnoreCase(
-                        building, floor, spot)
-                .orElseGet(() -> zones.save(new LocationZone(
-                        building, floor, spot, resolvedLatitude, resolvedLongitude, newQrCodeSlug(building, floor, spot))));
+        return new ReportLocation(null, building, floor, spot, resolvedLatitude, resolvedLongitude);
     }
+
+    public record ReportLocation(Long zoneId, String buildingName, String floor, String zoneName,
+                                 double latitude, double longitude) {}
 
     private String newQrCodeSlug(String building, String floor, String spot) {
         String base = (building + "-" + floor + "-" + spot).toLowerCase(Locale.ROOT)

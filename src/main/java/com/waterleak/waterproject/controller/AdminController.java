@@ -4,6 +4,11 @@ import com.waterleak.waterproject.dto.DashboardView;
 import com.waterleak.waterproject.dto.ReportView;
 import com.waterleak.waterproject.dto.TechnicianView;
 import com.waterleak.waterproject.service.AquaguardService;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
@@ -32,6 +37,19 @@ public class AdminController {
         return service.technicians();
     }
 
+    @PostMapping("/technicians")
+    @ResponseStatus(HttpStatus.CREATED)
+    public TechnicianView createTechnician(@Valid @RequestBody CreateTechnicianRequest request) {
+        return service.createTechnician(
+                request.name(), request.email(), request.password(), request.phone());
+    }
+
+    @DeleteMapping("/technicians/{technicianId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteTechnician(@PathVariable Long technicianId) {
+        service.deleteTechnician(technicianId);
+    }
+
     @PostMapping("/reports/{reportId}/assign")
     public ReportView assign(@PathVariable Long reportId, @RequestBody AssignRequest request) {
         return service.assign(reportId, request.technicianId());
@@ -47,6 +65,17 @@ public class AdminController {
         return service.requestRedo(reportId, request == null ? null : request.reviewNote());
     }
 
+    @DeleteMapping("/reports/{reportId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteReport(@PathVariable Long reportId) {
+        service.deleteReport(reportId);
+    }
+
     public record AssignRequest(Long technicianId) {}
     public record ReviewRequest(String reviewNote) {}
+    public record CreateTechnicianRequest(
+            @NotBlank @Size(max = 120) String name,
+            @NotBlank @Email @Size(max = 190) String email,
+            @NotBlank @Size(min = 12, max = 100) String password,
+            @Size(max = 40) String phone) {}
 }

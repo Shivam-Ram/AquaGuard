@@ -32,7 +32,7 @@ public class LeakReport {
     @Column(length = 500)
     private String afterImageUrl;
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 30)
+    @Column(nullable = false, length = 40)
     private LeakStatus status;
     @Column(length = 2000)
     private String reviewNote;
@@ -87,6 +87,8 @@ public class LeakReport {
     public Instant getResolvedAt() { return resolvedAt; }
     public BigDecimal getTotalLitersSaved() { return totalLitersSaved; }
     public void setStatus(LeakStatus status) { this.status = status; }
+    public void setSeverity(LeakSeverity severity) { this.severity = severity; }
+    public void setBeforeImageUrl(String beforeImageUrl) { this.beforeImageUrl = beforeImageUrl; }
     public void setReviewNote(String reviewNote) { this.reviewNote = reviewNote; }
     public void setUpvoteCount(int upvoteCount) { this.upvoteCount = upvoteCount; }
     public void setAssignedTechnician(UserAccount assignedTechnician) { this.assignedTechnician = assignedTechnician; }

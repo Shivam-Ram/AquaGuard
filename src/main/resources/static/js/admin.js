@@ -1,4 +1,5 @@
 const adminNotice = document.querySelector("#adminNotice");
+initSectionNavigation();
 const adminMap = L.map("adminMap", { scrollWheelZoom: false }).setView([19.2403, 73.1305], 16);
 L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
   attribution: "&copy; OpenStreetMap contributors", maxZoom: 19
@@ -9,6 +10,16 @@ let zones = [];
 let buildingChart;
 let savedChart;
 const incidentMarkers = L.layerGroup().addTo(adminMap);
+
+function resizeVisibleVisualizations() {
+  requestAnimationFrame(() => {
+    if (!document.querySelector("#section-map").hidden) adminMap.invalidateSize({ pan: false });
+    if (!document.querySelector("#section-distribution").hidden) buildingChart?.resize();
+    if (!document.querySelector("#section-conservation").hidden) savedChart?.resize();
+  });
+}
+
+window.addEventListener("aquaguard:sectionschange", resizeVisibleVisualizations);
 
 function themeColor(name) {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -52,49 +63,126 @@ function updateChartTheme() {
 function renderRows() {
   const status = document.querySelector("#statusFilter").value;
   const building = document.querySelector("#buildingFilter").value;
-  const visible = reports.filter(report => (!status || report.status === status) &&
-    (!building || report.locationZone.buildingName === building));
-  const actionButtons = report => {
+  const sort = document.querySelector("#sortFilter").value;
+  const supporterCount = report => Number(report.upvoteCount ?? 0);
+  const severityPriority = { CRITICAL: 0, HIGH: 1, MEDIUM: 2, LOW: 3 };
+  const reportTime = report => new Date(report.reportedAt ?? report.createdAt).getTime();
+  const newestFirst = (left, right) => reportTime(right) - reportTime(left);
+  const visible = reports.filter(report => (status === "ACTIVE"
+      ? report.status !== "RESOLVED" : !status || report.status === status) &&
+    (!building || report.locationZone.buildingName === building))
+    .sort((left, right) => {
+      if (sort === "URGENCY") {
+        const severityOrder = (severityPriority[left.severity] ?? 4) - (severityPriority[right.severity] ?? 4);
+        if (severityOrder) return severityOrder;
+        const reportCountOrder = (1 + supporterCount(right)) - (1 + supporterCount(left));
+        if (reportCountOrder) return reportCountOrder;
+        return newestFirst(left, right);
+      }
+      if (sort === "OLDEST") return reportTime(left) - reportTime(right);
+      if (!status) {
+        const leftOpen = left.status !== "RESOLVED";
+        const rightOpen = right.status !== "RESOLVED";
+        if (leftOpen !== rightOpen) return leftOpen ? -1 : 1;
+      }
+      return newestFirst(left, right);
+    });
+  const statusBadge = report => {
+    if (report.status === "PENDING_VERIFICATION") return `<span class="badge needs-review">Needs Review</span>`;
+    if (report.status === "REDO_REQUIRED") return `<span class="badge redo-requested">Redo Required</span>`;
+    return `<span class="badge ${statusClass(report.status)}">${escapeHtml(statusLabel(report.status))}</span>`;
+  };
+  const primaryAction = report => {
     if (report.status === "REPORTED") {
       return `<button class="button secondary small" data-assign="${report.id}">Assign</button>`;
     }
     if (["ASSIGNED", "IN_PROGRESS", "REDO_REQUIRED"].includes(report.status)) {
-      return `<div class="actions"><button class="button secondary small" data-assign="${report.id}">Reassign</button><button class="button ghost small" data-check="${report.id}">Check</button></div>`;
+      return `<button class="button secondary small" data-assign="${report.id}">Reassign</button><button class="button ghost small" data-check="${report.id}">Check</button>`;
     }
     if (report.status === "PENDING_VERIFICATION") {
       return `<button class="button small review-action" data-check="${report.id}">Check Proof</button>`;
     }
     return `<button class="button ghost small" data-view="${report.id}">View</button>`;
   };
-  const statusBadge = report => {
-    if (report.status === "PENDING_VERIFICATION") return `<span class="badge needs-review">Needs Review</span>`;
-    if (report.status === "REDO_REQUIRED") return `<span class="badge redo-requested">Redo Required</span>`;
-    return `<span class="badge ${statusClass(report.status)}">${escapeHtml(statusLabel(report.status))}</span>`;
-  };
-  document.querySelector("#reportRows").innerHTML = visible.length ? visible.map(report => `
-    <tr>
-      <td><span class="ticket">${escapeHtml(report.trackingCode)}</span><div class="muted">${report.upvoteCount} supporter${report.upvoteCount === 1 ? "" : "s"}</div></td>
-      <td>${escapeHtml(report.locationZone.buildingName)}<div class="muted">${escapeHtml(report.locationZone.floor)} · ${escapeHtml(report.locationZone.zoneName)}</div></td>
-      <td>${escapeHtml(statusLabel(report.leakType))}<div class="muted">${Number(report.estimatedLitersPerHour).toLocaleString()} L/hr</div></td>
-      <td><span class="badge ${severityClass(report.severity)}">${escapeHtml(report.severity)}</span></td>
-      <td>${statusBadge(report)}</td><td>${escapeHtml(formatDate(report.createdAt))}</td>
-      <td>${escapeHtml(report.assignedTechnicianName || "Unassigned")}</td>
-      <td>${actionButtons(report)}</td>
-    </tr>`).join("") : `<tr><td colspan="8" class="muted">No tickets match these filters.</td></tr>`;
+  document.querySelector("#reportRows").innerHTML = visible.length ? visible.map(report => {
+    const extraConfirmations = Number(report.upvoteCount ?? 0);
+    const totalReports = 1 + extraConfirmations;
+    const priorityBoosted = totalReports >= 3 && report.status !== "RESOLVED";
+    return `
+      <tr>
+        <td><span class="ticket">${escapeHtml(report.trackingCode)}</span><div class="${priorityBoosted ? "badge priority-boosted" : "muted report-count"}">${totalReports} report${totalReports === 1 ? "" : "s"}${priorityBoosted ? " · Priority Boosted" : ""}</div></td>
+        <td>${escapeHtml(report.locationZone.buildingName)}<div class="muted">${escapeHtml(report.locationZone.floor)} · ${escapeHtml(report.locationZone.zoneName)}</div></td>
+        <td>${escapeHtml(statusLabel(report.leakType))}<div class="muted">${Number(report.estimatedLitersPerHour).toLocaleString()} L/hr</div></td>
+        <td><span class="badge ${severityClass(report.severity)}">${escapeHtml(report.severity)}</span></td>
+        <td>${statusBadge(report)}</td><td>${escapeHtml(formatDate(report.createdAt))}</td>
+        <td>${escapeHtml(report.assignedTechnicianName || "Unassigned")}</td>
+        <td><div class="actions">${primaryAction(report)}<button class="button ghost small" data-delete="${report.id}">Delete</button></div></td>
+      </tr>`;
+  }).join("") : `<tr><td colspan="8" class="muted">No tickets match these filters.</td></tr>`;
   document.querySelectorAll("[data-assign]").forEach(button => button.addEventListener("click", () => openAssign(button.dataset.assign)));
   document.querySelectorAll("[data-check], [data-view]").forEach(button =>
     button.addEventListener("click", () => openInspect(button.dataset.check || button.dataset.view)));
+  document.querySelectorAll("[data-delete]").forEach(button => button.addEventListener("click", async () => {
+    const report = reports.find(item => String(item.id) === button.dataset.delete);
+    if (!report) return;
+    const message = report.status === "RESOLVED"
+      ? "Warning: Deleting a resolved ticket will subtract its saved water from your sustainability KPIs and audit PDF. Continue?"
+      : "Delete this ticket permanently?";
+    if (!window.confirm(message)) return;
+    button.disabled = true;
+    try {
+      await API.request(`/api/admin/reports/${report.id}`, { method: "DELETE" });
+      showNotice(adminNotice, `${report.trackingCode} was deleted.`, "success");
+      await loadAdmin();
+    } catch (error) {
+      showNotice(adminNotice, error.message, "error");
+      button.disabled = false;
+    }
+  }));
 }
 
 function renderMap(activeReports) {
   incidentMarkers.clearLayers();
   activeReports.forEach(report => {
     const color = report.severity === "CRITICAL" ? themeColor("--status-critical")
-      : report.severity === "MEDIUM" ? themeColor("--status-medium") : themeColor("--status-low");
+      : ["HIGH", "MEDIUM"].includes(report.severity) ? themeColor("--status-medium") : themeColor("--status-low");
     L.circleMarker([report.locationZone.latitude, report.locationZone.longitude], {
-      radius: report.severity === "CRITICAL" ? 11 : 8, color, fillColor: color, fillOpacity: .78, weight: 2
+    radius: report.severity === "CRITICAL" ? 11 : report.severity === "HIGH" ? 10 : 8,
+    color, fillColor: color, fillOpacity: .78, weight: 2
     }).bindPopup(`<strong>${escapeHtml(report.trackingCode)} · ${escapeHtml(report.severity)}</strong><br>${escapeHtml(report.locationZone.buildingName)}<br>${escapeHtml(statusLabel(report.status))}`)
       .addTo(incidentMarkers);
+  });
+}
+
+function renderTechnicians() {
+  document.querySelector("#technicianList").innerHTML = technicians.length
+    ? technicians.map(tech => {
+      const activeCount = reports.filter(report =>
+        String(report.assignedTechnicianId) === String(tech.id) && report.status !== "RESOLVED").length;
+      return `<div class="technician-row">
+        <div class="technician-identity"><strong>${escapeHtml(tech.name)}</strong><span>${escapeHtml(tech.email)}</span></div>
+        <span class="technician-active-count">${activeCount} active ticket${activeCount === 1 ? "" : "s"}</span>
+        <button class="button ghost small" type="button" data-delete-technician="${tech.id}">Delete</button>
+      </div>`;
+    }).join("")
+    : `<p class="muted">No technicians have been added yet.</p>`;
+  document.querySelectorAll("[data-delete-technician]").forEach(button => {
+    button.addEventListener("click", async () => {
+      const tech = technicians.find(item => String(item.id) === button.dataset.deleteTechnician);
+      if (!tech || !window.confirm("Remove technician " + tech.name + "? Any open tickets assigned to them will return to Unassigned.")) return;
+      button.disabled = true;
+      try {
+        await API.request(`/api/admin/technicians/${tech.id}`, {
+          method: "DELETE",
+          credentials: "same-origin"
+        });
+        showNotice(adminNotice, `${tech.name} was removed. Open tickets returned to Unassigned.`, "success");
+        await loadAdmin();
+      } catch (error) {
+        showNotice(adminNotice, error.message, "error");
+        button.disabled = false;
+      }
+    });
   });
 }
 
@@ -119,12 +207,35 @@ function renderCharts(dashboard) {
     },
     options: chartOptions()
   });
+  resizeVisibleVisualizations();
 }
 
+let waterPeriod = "all";
+let latestWaterStats = null;
+function renderSavedKpi(stats) {
+  latestWaterStats = stats;
+  const asLiters = value => {
+    const liters = Number(value);
+    return Number.isFinite(liters) ? liters : 0;
+  };
+  const allTime = asLiters(stats.waterSavedAllTime ?? stats.totalLitersSaved);
+  const month = asLiters(stats.waterSavedThisMonth);
+  const week = asLiters(stats.waterSavedThisWeek);
+  const value = waterPeriod === "week" ? week : waterPeriod === "month" ? month : allTime;
+  const formattedValue = value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  document.querySelector("#water-saved-value").textContent = `${formattedValue} L`;
+  document.querySelector("#water-saved-subtitle").textContent =
+    waterPeriod === "week" ? "Last 7 days" : waterPeriod === "month" ? "Last 30 days" : "All-time total";
+  document.querySelectorAll(".water-period-btn").forEach(button => {
+    const active = button.dataset.period === waterPeriod;
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-pressed", String(active));
+  });
+}
 function renderDashboard(dashboard) {
   document.querySelector("#activeKpi").textContent = dashboard.activeLeaks;
   document.querySelector("#criticalKpi").textContent = dashboard.criticalLeaks;
-  document.querySelector("#savedKpi").textContent = `${Number(dashboard.totalLitersSaved).toLocaleString()} L`;
+  renderSavedKpi(dashboard);
   document.querySelector("#resolutionKpi").textContent = `${Number(dashboard.averageResolutionHours).toFixed(1)} h`;
   renderCharts(dashboard);
   renderMap(dashboard.activeReports);
@@ -148,6 +259,8 @@ function photoMarkup(url, fallback, alt) {
 function openInspect(reportId) {
   const report = reports.find(item => String(item.id) === String(reportId));
   if (!report) return;
+  const extraConfirmations = Number(report.upvoteCount ?? 0);
+  const totalReports = 1 + extraConfirmations;
   document.querySelector("#inspectTicketLabel").textContent =
     `${report.trackingCode} · ${report.locationZone.buildingName}`;
   document.querySelector("#inspectMetadata").innerHTML = `
@@ -156,7 +269,7 @@ function openInspect(reportId) {
     <div class="inspect-field"><span>Leak type</span><strong>${escapeHtml(statusLabel(report.leakType))}</strong></div>
     <div class="inspect-field"><span>Severity</span><strong>${escapeHtml(report.severity)}</strong></div>
     <div class="inspect-field"><span>Estimated flow</span><strong>${Number(report.estimatedLitersPerHour).toLocaleString()} L/hr</strong></div>
-    <div class="inspect-field"><span>Supporters</span><strong>${report.upvoteCount}</strong></div>
+    <div class="inspect-field"><span>TOTAL REPORTS</span><strong>${totalReports} ${totalReports === 1 ? "report" : "reports"}</strong></div>
     <div class="inspect-field"><span>Reporter</span><strong>${escapeHtml(report.reporterName)}</strong></div>
     <div class="inspect-field"><span>Assigned technician</span><strong>${escapeHtml(report.assignedTechnicianName || "Unassigned")}</strong></div>
     <div class="inspect-field"><span>Status</span><strong>${escapeHtml(report.status === "PENDING_VERIFICATION" ? "Needs Review" : statusLabel(report.status))}</strong></div>
@@ -189,13 +302,13 @@ function openInspect(reportId) {
 
 async function loadAdmin() {
   try {
-    const [dashboard, allReports, team, allZones] = await Promise.all([
-      API.request("/api/admin/dashboard"), API.request("/api/admin/reports"),
-      API.request("/api/admin/technicians"), API.request("/api/zones")
+    const [dashboard, allReports, allZones] = await Promise.all([
+      API.request("/api/admin/dashboard"), API.request("/api/admin/reports"), API.request("/api/zones")
     ]);
     reports = allReports;
-    technicians = team;
+    technicians = dashboard.technicians || [];
     zones = allZones;
+    renderTechnicians();
     document.querySelector("#buildingFilter").innerHTML = `<option value="">All buildings</option>` +
       [...new Set(reports.map(item => item.locationZone.buildingName))].sort().map(building =>
         `<option>${escapeHtml(building)}</option>`).join("");
@@ -208,10 +321,45 @@ async function loadAdmin() {
   }
 }
 
+document.querySelectorAll(".water-period-btn").forEach(button => {
+  button.addEventListener("click", () => {
+    waterPeriod = button.dataset.period;
+    if (latestWaterStats) renderSavedKpi(latestWaterStats);
+  });
+});
 document.querySelector("#statusFilter").addEventListener("change", renderRows);
 document.querySelector("#buildingFilter").addEventListener("change", renderRows);
+document.querySelector("#sortFilter").addEventListener("change", renderRows);
 document.querySelector("#closeAssign").addEventListener("click", () => document.querySelector("#assignDialog").close());
 document.querySelector("#closeInspect").addEventListener("click", () => document.querySelector("#inspectDialog").close());
+document.querySelector("#openTechnicianDialog").addEventListener("click", () => {
+  document.querySelector("#technicianDialog").showModal();
+});
+document.querySelector("#closeTechnicianDialog").addEventListener("click", () => {
+  document.querySelector("#technicianDialog").close();
+});
+document.querySelector("#technicianForm").addEventListener("submit", async event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submitButton = form.querySelector('button[type="submit"]');
+  const payload = {
+    name: form.querySelector('[name="name"]').value.trim(),
+    email: form.querySelector('[name="email"]').value.trim(),
+    password: form.querySelector('[name="password"]').value
+  };
+  submitButton.disabled = true;
+  try {
+    await API.request("/api/admin/technicians", API.json("POST", payload));
+    form.reset();
+    document.querySelector("#technicianDialog").close();
+    showNotice(adminNotice, `${payload.name} was added as a technician.`, "success");
+    await loadAdmin();
+  } catch (error) {
+    showNotice(adminNotice, error.message, "error");
+  } finally {
+    submitButton.disabled = false;
+  }
+});
 document.querySelector("#assignForm").addEventListener("submit", async event => {
   event.preventDefault();
   const reportId = document.querySelector("#assignReportId").value;

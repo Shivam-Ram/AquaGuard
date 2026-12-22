@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>AquaGuard — Command dashboard</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
@@ -9,9 +9,9 @@
 </head>
 <body>
   <main class="shell" id="auditContent">
-    <header class="topbar">
+    <header class="topbar admin-topbar">
       <a class="brand" href="/"><span class="brand-mark">≈</span><span>AquaGuard<small>Operations command</small></span></a>
-      <nav class="nav"><a href="/">Public report</a><a href="/technician.html">Technician portal</a><button class="button secondary small theme-toggle" type="button" data-theme-toggle aria-pressed="false"><span class="theme-toggle-icon" aria-hidden="true">☾</span><span class="theme-toggle-label">Dark mode</span></button><form action="/logout" method="post"><button class="button secondary small">Sign out</button></form></nav>
+      <nav class="nav" aria-label="Main navigation"><button class="button secondary section-nav-toggle" type="button" data-section-nav-toggle aria-label="Open section navigation" aria-expanded="false" aria-controls="sectionNavDrawer">☰</button></nav>
     </header>
     <section class="card-head" style="align-items:end">
       <div><div class="eyebrow">Campus water operations</div><h1 style="font-size:clamp(34px,5vw,54px)">Command dashboard</h1><div class="subtle">Live view of leak reports, field response and water saved.</div></div>
@@ -21,39 +21,53 @@
     <section class="grid kpis" aria-label="Key performance indicators">
       <article class="card kpi"><span>Active leaks</span><strong id="activeKpi">—</strong><em>Across all locations</em></article>
       <article class="card kpi"><span>Critical leaks</span><strong id="criticalKpi">—</strong><em>Require urgent attention</em></article>
-      <article class="card kpi"><span>Total water saved</span><strong id="savedKpi">—</strong><em>Liters since resolution</em></article>
+      <article class="card kpi"><div class="kpi-head"><span>Total water saved</span><div class="water-period-controls" role="group" aria-label="Water saved period"><button type="button" class="water-period-btn active" data-period="all" aria-pressed="true">All</button><button type="button" class="water-period-btn" data-period="month" aria-pressed="false">Month</button><button type="button" class="water-period-btn" data-period="week" aria-pressed="false">Week</button></div></div><strong id="water-saved-value">—</strong><em id="water-saved-subtitle">All-time total</em></article>
       <article class="card kpi"><span>Avg. resolution</span><strong id="resolutionKpi">—</strong><em>Hours from report to fix</em></article>
     </section>
     <section class="grid dashboard-grid">
-      <article class="card">
+      <article class="card section-anchor" id="section-map" tabindex="-1" hidden>
         <div class="card-head"><div><div class="eyebrow">Live incident map</div><h2>Active locations</h2></div><span class="badge">● Updated now</span></div>
         <div id="adminMap" class="map" style="min-height:370px"></div>
       </article>
-      <article class="card">
+      <article class="card section-anchor" id="section-distribution" tabindex="-1" hidden>
         <div class="card-head"><div><div class="eyebrow">Distribution</div><h2>Leaks by building</h2></div></div>
         <div class="chart-wrap"><canvas id="buildingChart"></canvas></div>
       </article>
-      <article class="card">
+      <article class="card section-anchor" id="section-conservation" tabindex="-1" hidden>
         <div class="card-head"><div><div class="eyebrow">Conservation impact</div><h2>Water saved over time</h2></div><span class="muted">Last 7 days</span></div>
         <div class="chart-wrap"><canvas id="savedChart"></canvas></div>
       </article>
-      <article class="card" id="qrPanel">
+      <article class="card section-anchor" id="section-quick-access" tabindex="-1" hidden>
         <div class="card-head"><div><div class="eyebrow">Quick access</div><h2>Zone QR generator</h2><div class="subtle">Print a scannable location link for any zone.</div></div></div>
         <div class="field"><label for="qrZone">Reporting zone</label><select id="qrZone"><option value="">Loading…</option></select></div>
         <div class="actions" style="margin-top:13px"><button class="button secondary" id="makeQr">Generate QR card</button><button class="button ghost" id="downloadQrPng" disabled>Download PNG</button><button class="button ghost" id="downloadQrPdf" disabled>Download PDF</button></div>
         <div id="qrCard" class="qr-card" hidden><div id="qrCanvas"></div><strong id="qrTitle"></strong><small>Scan to report a leak at this location</small></div>
       </article>
+      <article class="card section-anchor" id="section-field-team" tabindex="-1" hidden>
+        <div class="card-head"><div><div class="eyebrow">Field team</div><h2>Technicians</h2><div class="subtle">Manage the team available for ticket assignments.</div></div><button class="button small" id="openTechnicianDialog" type="button">+ Add Technician</button></div>
+        <div id="technicianList" class="technician-list"><p class="muted">Loading technicians…</p></div>
+      </article>
     </section>
-    <section class="card" style="margin-top:18px">
+    <section class="card section-anchor" id="section-response-queue" tabindex="-1" style="margin-top:18px">
       <div class="card-head"><div><div class="eyebrow">Response queue</div><h2>Ticket management</h2><div class="subtle">Assign field technicians and monitor resolution status.</div></div>
-        <div class="filters"><select id="statusFilter" aria-label="Filter by status"><option value="">All statuses</option><option>REPORTED</option><option>ASSIGNED</option><option>IN_PROGRESS</option><option>PENDING_VERIFICATION</option><option>REDO_REQUIRED</option><option>RESOLVED</option></select><select id="buildingFilter" aria-label="Filter by building"><option value="">All buildings</option></select></div>
+        <div class="filters"><select id="statusFilter" aria-label="Filter by status"><option value="ACTIVE" selected>Active (Unresolved)</option><option value="">All statuses</option><option>REPORTED</option><option>ASSIGNED</option><option>IN_PROGRESS</option><option>PENDING_VERIFICATION</option><option>REDO_REQUIRED</option><option>RESOLVED</option></select><select id="buildingFilter" aria-label="Filter by building"><option value="">All buildings</option></select><select id="sortFilter" aria-label="Sort by"><option value="NEWEST">Sort by: Newest first</option><option value="URGENCY">Sort by: Highest urgency &amp; reports</option><option value="OLDEST">Sort by: Oldest first</option></select></div>
       </div>
-      <div class="table-wrap"><table><thead><tr><th>Ticket</th><th>Location</th><th>Issue</th><th>Severity</th><th>Status</th><th>Reported</th><th>Technician</th><th>Action</th></tr></thead><tbody id="reportRows"><tr><td colspan="8" class="muted">Loading tickets…</td></tr></tbody></table></div>
+      <div class="table-wrap" role="region" aria-label="Ticket management table" tabindex="0"><table><thead><tr><th>Ticket</th><th>Location</th><th>Issue</th><th>Severity</th><th>Status</th><th>Reported</th><th>Technician</th><th>Action</th></tr></thead><tbody id="reportRows"><tr><td colspan="8" class="muted">Loading tickets…</td></tr></tbody></table></div>
+      <div class="table-scroll-hint" aria-hidden="true">Swipe horizontally to see all ticket columns →</div>
     </section>
     <footer class="footer">Repair proofs remain pending until an administrator verifies the work.</footer>
   </main>
   <dialog id="assignDialog"><div class="card-head"><div><div class="eyebrow">Dispatch</div><h2>Assign technician</h2><div class="subtle" id="assignTicketLabel"></div></div><button class="button secondary small" id="closeAssign">Close</button></div>
     <form id="assignForm"><input type="hidden" id="assignReportId"><div class="field"><label for="technicianSelect">Technician</label><select id="technicianSelect" required></select></div><div class="actions" style="margin-top:17px"><button class="button" type="submit">Save assignment</button></div></form>
+  </dialog>
+  <dialog id="technicianDialog" aria-labelledby="addTechnicianHeading">
+    <div class="card-head"><div><div class="eyebrow">Field team</div><h2 id="addTechnicianHeading">Add technician</h2><div class="subtle">Create an account for a new technician.</div></div><button class="button secondary small" id="closeTechnicianDialog" type="button">Close</button></div>
+    <form id="technicianForm">
+      <div class="field"><label for="technicianName">Full Name</label><input class="input" id="technicianName" name="name" autocomplete="name" maxlength="120" placeholder="e.g., Rohan Sharma" required></div>
+      <div class="field"><label for="technicianEmail">Email</label><input class="input" id="technicianEmail" name="email" type="email" autocomplete="email" maxlength="190" placeholder="rohan@aquaguard.local" required></div>
+      <div class="field"><label for="technicianPassword">Temporary Password</label><input class="input" id="technicianPassword" name="password" type="password" autocomplete="new-password" minlength="12" maxlength="100" placeholder="At least 12 characters" required><small class="muted">Use at least 12 characters.</small></div>
+      <div class="actions" style="margin-top:17px"><button class="button" type="submit">Create technician</button></div>
+    </form>
   </dialog>
   <dialog id="inspectDialog" class="inspect-dialog" aria-labelledby="inspectHeading">
     <div class="card-head"><div><div class="eyebrow">Quality verification</div><h2 id="inspectHeading">Inspect ticket</h2><div class="subtle" id="inspectTicketLabel"></div></div><button class="button secondary small" id="closeInspect" type="button">Close</button></div>
@@ -70,6 +84,24 @@
       <div class="actions"><button id="approveTicket" class="button" type="button">Approve &amp; Mark Resolved</button><button id="redoTicket" class="button danger" type="button">Reject / Request Redo</button></div>
     </section>
   </dialog>
+  <button class="section-nav-backdrop" type="button" data-section-nav-backdrop aria-label="Close section navigation" hidden></button>
+  <aside class="section-nav-drawer" id="sectionNavDrawer" data-section-view-switcher aria-label="Section navigation" aria-hidden="true" inert>
+    <div class="section-nav-header"><strong>Dashboard sections</strong><button class="button secondary section-nav-close" type="button" data-section-nav-close aria-label="Close section navigation">×</button></div>
+    <nav class="section-nav-links">
+      <a class="section-nav-link" data-section-link href="#section-map">Live incident map</a>
+      <a class="section-nav-link" data-section-link href="#section-distribution">Distribution</a>
+      <a class="section-nav-link" data-section-link href="#section-conservation">Conservation impact</a>
+      <a class="section-nav-link" data-section-link href="#section-quick-access">Quick access</a>
+      <a class="section-nav-link" data-section-link href="#section-field-team">Field team</a>
+      <a class="section-nav-link" data-section-link href="#section-response-queue" aria-current="location">Response queue</a>
+      <a class="section-nav-link section-nav-all" data-section-link data-section-all href="#all-sections">All sections (Full view)</a>
+    </nav>
+    <div class="section-nav-actions" aria-label="Dashboard actions">
+      <a class="section-nav-action" href="/index.html">Public report</a>
+      <button class="button secondary theme-toggle" type="button" data-theme-toggle aria-pressed="false"><span class="theme-toggle-icon" aria-hidden="true">☾</span><span class="theme-toggle-label">Dark mode</span></button>
+      <form action="/logout" method="post"><button class="button secondary" type="submit">Sign out</button></form>
+    </div>
+  </aside>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>

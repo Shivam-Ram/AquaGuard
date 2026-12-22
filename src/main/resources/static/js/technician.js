@@ -1,5 +1,7 @@
 const techNotice = document.querySelector("#techNotice");
 const ticketList = document.querySelector("#ticketList");
+const completedTicketList = document.querySelector("#completedTicketList");
+initSectionNavigation();
 
 function ticketMarkup(report) {
   const resolved = report.status === "RESOLVED";
@@ -9,7 +11,11 @@ function ticketMarkup(report) {
   const actions = report.status === "ASSIGNED"
     ? `<button class="button" data-start="${report.id}">Start work</button>`
     : inProgress || redoRequested
-      ? `<form class="resolve-form actions" data-resolve="${report.id}"><input class="proof" type="file" name="afterImage" accept="image/jpeg,image/png,image/webp" required aria-label="Resolution proof photo"><button class="button" type="submit">${redoRequested ? "Submit Fresh Proof" : "Submit Proof for Verification"}</button></form>`
+      ? `<form class="resolve-form" data-resolve="${report.id}">
+          ${!report.beforeImageUrl ? `<div class="field"><label for="before-repair-${report.id}">Before Repair Photo (Missing from report) <span class="muted">Optional</span></label><input class="proof" id="before-repair-${report.id}" type="file" name="beforeImage" accept="image/jpeg,image/png,image/webp" capture="environment"></div>` : ""}
+          <div class="field"><label for="after-repair-${report.id}">After Repair Photo <span class="required-mark">*</span></label><input class="proof" id="after-repair-${report.id}" type="file" name="afterImage" accept="image/jpeg,image/png,image/webp" capture="environment" required></div>
+          <button class="button" type="submit">${redoRequested ? "Submit Fresh Proof" : "Submit Proof for Verification"}</button>
+        </form>`
       : pendingVerification
         ? `<span class="badge needs-review">Awaiting Admin Verification</span>`
         : resolved ? `<span class="badge resolved">✓ Resolved</span>` : `<span class="badge reported">Awaiting assignment</span>`;
@@ -20,7 +26,7 @@ function ticketMarkup(report) {
       <div class="subtle">${escapeHtml(report.locationZone.zoneName)} · ${escapeHtml(statusLabel(report.leakType))}</div>
       <p class="subtle">${escapeHtml(report.description)}</p>
       ${redoRequested ? `<div class="redo-feedback"><strong>Admin review note</strong><span>${escapeHtml(report.reviewNote || "Please inspect the issue and submit new proof.")}</span></div>` : ""}
-      <div class="work-details"><span>${Number(report.estimatedLitersPerHour).toLocaleString()} L/hour estimated</span><span>Reported ${escapeHtml(formatDate(report.createdAt))}</span><span>${report.upvoteCount} confirmations</span></div>
+      <div class="work-details"><span>${Number(report.estimatedLitersPerHour).toLocaleString()} L/hour estimated</span><span>Reported ${escapeHtml(formatDate(report.createdAt))}</span>${!resolved ? `<span>${report.upvoteCount} confirmations</span>` : ""}</div>
       ${resolved ? `<div class="metric-row" style="max-width:330px"><span class="muted">Water saved</span><strong>${Number(report.totalLitersSaved).toLocaleString()} L</strong></div>` : ""}
       ${report.beforeImageUrl ? `<img src="${escapeHtml(report.beforeImageUrl)}" alt="Reported leak" style="max-width:150px;max-height:120px;object-fit:cover;border-radius:10px;margin-top:12px">` : ""}
     </div><div class="actions">${actions}</div>
@@ -30,8 +36,12 @@ function ticketMarkup(report) {
 async function loadTickets() {
   try {
     const tickets = await API.request("/api/technician/reports");
-    ticketList.innerHTML = tickets.length ? tickets.map(ticketMarkup).join("")
+    const activeTickets = tickets.filter(report => report.status !== "RESOLVED");
+    const completedTickets = tickets.filter(report => report.status === "RESOLVED");
+    ticketList.innerHTML = activeTickets.length ? activeTickets.map(ticketMarkup).join("")
       : `<article class="card"><h2>All clear</h2><p class="subtle">No tickets are currently assigned to you.</p></article>`;
+    completedTicketList.innerHTML = completedTickets.length ? completedTickets.map(ticketMarkup).join("")
+      : `<article class="card"><h2>No completed tickets yet</h2><p class="subtle">Resolved work will appear here.</p></article>`;
     ticketList.querySelectorAll("[data-start]").forEach(button => button.addEventListener("click", async () => {
       button.disabled = true;
       try {
@@ -43,21 +53,39 @@ async function loadTickets() {
         showNotice(techNotice, error.message, "error");
       }
     }));
-    ticketList.querySelectorAll(".resolve-form").forEach(form => form.addEventListener("submit", async event => {
-      event.preventDefault();
-      const button = form.querySelector("button");
-      button.disabled = true;
-      try {
-        await API.request(`/api/technician/reports/${form.dataset.resolve}/resolve`, {
-          method: "POST", body: new FormData(form)
-        });
-        showNotice(techNotice, "Proof photo submitted. The ticket is now awaiting admin verification.", "success");
-        await loadTickets();
-      } catch (error) {
-        button.disabled = false;
-        showNotice(techNotice, error.message, "error");
-      }
-    }));
+    ticketList.querySelectorAll(".resolve-form").forEach(form => {
+      const afterInput = form.querySelector('input[name="afterImage"]');
+      const button = form.querySelector('button[type="submit"]');
+      let uploading = false;
+      afterInput.addEventListener("change", () => {
+        if (!uploading && afterInput.files.length > 0) button.disabled = false;
+      });
+      form.addEventListener("submit", async event => {
+        event.preventDefault();
+        const originalLabel = button.textContent;
+        uploading = true;
+        button.disabled = true;
+        button.textContent = "Submitting...";
+        try {
+          const formData = new FormData(form);
+          const beforeInput = form.querySelector('input[name="beforeImage"]');
+          const beforePhoto = beforeInput && beforeInput.files.length > 0 ? beforeInput.files[0] : null;
+          formData.delete("beforeImage");
+          if (beforePhoto) formData.append("beforeImage", beforePhoto);
+          await API.request(`/api/technician/reports/${form.dataset.resolve}/resolve`, {
+            method: "POST", credentials: "same-origin", body: formData
+          });
+          showNotice(techNotice, "Proof photo submitted. The ticket is now awaiting admin verification.", "success");
+          await loadTickets();
+        } catch (error) {
+          showNotice(techNotice, error.message, "error");
+        } finally {
+          uploading = false;
+          button.disabled = false;
+          button.textContent = originalLabel;
+        }
+      });
+    });
   } catch (error) {
     showNotice(techNotice, error.message, "error");
   }

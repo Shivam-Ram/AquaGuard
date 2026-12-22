@@ -67,9 +67,17 @@ public class SecurityConfig {
                 .requestMatchers("/admin.html", "/api/admin/**").hasRole("ADMIN")
                 .requestMatchers("/technician.html", "/api/technician/**").hasRole("TECHNICIAN")
                 .anyRequest().authenticated())
-            .exceptionHandling(exceptions -> exceptions.defaultAuthenticationEntryPointFor(
-                    new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED),
-                    request -> request.getServletPath().startsWith("/api/")))
+            .exceptionHandling(exceptions -> exceptions
+                    .defaultAuthenticationEntryPointFor(
+                            new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED),
+                            request -> request.getServletPath().startsWith("/api/"))
+                    .accessDeniedHandler((request, response, ex) -> {
+                        if (request.getRequestURI().startsWith("/api/")) {
+                            response.sendError(HttpServletResponse.SC_FORBIDDEN);
+                        } else {
+                            response.sendRedirect("/login.html?error=unauthorized");
+                        }
+                    }))
             .addFilterAfter(new CsrfCookieFilter(), CsrfFilter.class)
             .formLogin(form -> form
                 .loginPage("/login.html")

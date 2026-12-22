@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#F0F7FF">
   <title>AquaGuard — Report a leak</title>
   <script src="https://cdn.tailwindcss.com"></script>
@@ -11,34 +11,29 @@
 </head>
 <body>
   <main class="shell">
-    <header class="topbar">
+    <header class="topbar drawer-topbar">
       <a class="brand" href="/">
         <span class="brand-mark">≈</span><span>AquaGuard<small>Water stewardship</small></span>
       </a>
       <nav class="nav" aria-label="Main navigation">
-        <a href="#report">Report a leak</a><a href="#track">Track ticket</a><a href="/login.html">Staff sign in ↗</a>
-        <button class="button secondary small theme-toggle" type="button" data-theme-toggle aria-pressed="false"><span class="theme-toggle-icon" aria-hidden="true">☾</span><span class="theme-toggle-label">Dark mode</span></button>
+        <div class="view-tabs" role="tablist" aria-label="Public reporting views">
+          <a class="view-tab active" data-public-view-tab="report-view" href="#report-view" role="tab" aria-selected="true">01 Report a leak</a>
+          <a class="view-tab" data-public-view-tab="track-view" href="#track-view" role="tab" aria-selected="false">02 Track &amp; Rewards</a>
+        </div>
+        <button class="button secondary section-nav-toggle" type="button" data-section-nav-toggle aria-label="Open section navigation" aria-expanded="false" aria-controls="sectionNavDrawer">☰</button>
       </nav>
     </header>
 
-    <section class="hero">
-      <div>
-        <div class="eyebrow">Every drop counts</div>
-        <h1>See a leak?<br><span style="color:var(--mint)">Let’s stop it.</span></h1>
-        <p>Report a water issue in seconds. Your ticket helps the right team find it, fix it, and measure every drop saved.</p>
-      </div>
-      <aside class="hero-stat"><strong>One report. Real impact.</strong><span>Pinpoint a location and help your community act sooner.</span></aside>
-    </section>
-
-    <section class="grid two-col" id="report">
-      <article class="card">
+    <section id="report-view" class="public-view" data-public-view>
+      <article class="card section-anchor" id="report" tabindex="-1">
         <div class="card-head">
-          <div><div class="eyebrow">Quick report · no account needed</div><h2>Tell us what’s happening</h2><div class="subtle">Share the details and we’ll route it to a technician.</div></div>
+          <div><div class="eyebrow">01 · Report a leak</div><h1 class="public-page-heading">Tell us what’s happening</h1><div class="subtle">Share the details and we’ll route it to a technician. No account needed.</div></div>
           <span class="badge open">● Open reporting</span>
         </div>
         <div id="reportNotice" class="notice" role="status" aria-live="polite"></div>
         <form id="reportForm" class="form-grid" enctype="multipart/form-data">
           <div class="field"><label for="reporterName">Your name</label><input class="input" id="reporterName" name="reporterName" maxlength="120" required placeholder="Name"></div>
+          <div class="field"><label for="reporterPhone">Phone number <span class="muted">(optional)</span></label><input class="input" id="reporterPhone" type="tel" inputmode="tel" autocomplete="tel" maxlength="24" placeholder="Include country code if needed"><small class="muted">Used only to link Water-Points in this browser; not sent with your report.</small></div>
           <div class="field"><label for="zoneId">Building · floor · zone</label><select id="zoneId" name="zoneId" required><option value="">Loading locations…</option></select></div>
           <div id="customLocationFields" class="field full custom-location-fields" hidden>
             <div class="custom-location-grid">
@@ -64,43 +59,82 @@
             <select id="severity" name="severity" required><option value="LOW">Low — slow drip</option><option value="MEDIUM">Medium — ongoing leak</option><option value="CRITICAL">Critical — heavy flow / flooding</option></select>
           </div>
           <div class="field full"><label for="description">What did you notice?</label><textarea id="description" name="description" maxlength="2000" required placeholder="Describe the leak and how to find it…"></textarea></div>
-          <div class="field"><label for="beforeImage">Photo (optional)</label><input id="beforeImage" name="beforeImage" type="file" accept="image/jpeg,image/png,image/webp"><span class="muted">JPEG, PNG or WebP · up to 8 MB</span></div>
+          <div class="field"><label for="beforeImage">Photo (optional)</label><input id="beforeImage" name="beforeImage" type="file" accept="image/jpeg,image/png,image/webp" capture="environment"><span class="muted">JPEG, PNG or WebP · up to 10 MB</span></div>
           <div class="field"><label>Estimated wastage</label><div class="metric-row" style="border:0;margin:0;padding:8px 0"><strong><span id="estimate">—</span> L / hour</strong></div><span class="muted">Estimate updates with leak type.</span></div>
           <div class="field full actions"><button class="button" type="submit" id="submitReport">Submit report <span>→</span></button><span class="muted">We’ll show your tracking code next.</span></div>
         </form>
+        <section id="reportConfirmation" class="report-confirmation bento-confirmation" role="status" aria-live="polite" hidden>
+          <div class="confirmation-heading">
+            <div><div class="confirmation-kicker">SUBMISSION RECEIVED</div><h2>SUBMITTED!</h2></div>
+            <span id="confirmationSeverity" class="badge"></span>
+          </div>
+          <div class="confirmation-code-row">
+            <strong id="confirmationTrackingCode"></strong>
+            <span class="confirmation-points" id="confirmationPoints">+50 Water-Points queued</span>
+          </div>
+          <div class="confirmation-detail"><span class="confirmation-label">Location</span><strong id="confirmationLocation"></strong></div>
+          <div class="confirmation-detail"><span class="confirmation-label">Leak type</span><strong id="confirmationLeakType"></strong></div>
+          <div class="confirmation-actions">
+            <button id="trackNow" class="button" type="button">Track Now →</button>
+            <button id="copyTrackingCode" class="button secondary small" type="button">Copy Tracking Code</button>
+            <button id="copyTrackingLink" class="button secondary small" type="button">Copy Direct Tracking Link</button>
+          </div>
+          <p class="confirmation-helper">Keep your tracking code to follow the repair and water saved.</p>
+        </section>
       </article>
 
-      <div class="grid">
-        <article class="card">
-          <div class="card-head"><div><div class="eyebrow">Find the spot</div><h2>Campus map</h2><div class="subtle">Select a saved pin, or choose Other and click the map to set a custom location.</div></div></div>
-          <div id="reportMap" class="map" aria-label="Map of reporting locations"></div>
-        </article>
-        <article class="card tracking" id="track">
-          <div class="card-head"><div><div class="eyebrow">Ticket lookup</div><h2>Track a report</h2><div class="subtle">Enter the code shared after submission.</div></div></div>
-          <form id="trackForm" class="tracking-search"><input class="input" id="trackingCode" placeholder="e.g. WTR-1001" aria-label="Tracking code" required><button class="button secondary" type="submit">Track</button></form>
-          <div id="trackNotice" class="notice" role="status" aria-live="polite"></div>
-          <section id="reportConfirmation" class="report-confirmation" role="status" aria-live="polite" hidden>
-            <div class="confirmation-kicker">Report saved · keep this for updates</div>
-            <div class="confirmation-code-row"><strong id="confirmationTrackingCode"></strong><span id="confirmationSeverity" class="badge"></span></div>
-            <div class="confirmation-detail"><span class="confirmation-label">Location</span><strong id="confirmationLocation"></strong></div>
-            <div class="confirmation-detail"><span class="confirmation-label">Leak type</span><strong id="confirmationLeakType"></strong></div>
-            <div class="confirmation-actions">
-              <button id="copyTrackingCode" class="button secondary small" type="button">Copy Tracking Code</button>
-              <button id="copyTrackingLink" class="button small" type="button">Copy Direct Tracking Link</button>
-            </div>
-            <p class="confirmation-helper">Save this code or link somewhere safe so you can check live repair updates anytime.</p>
-          </section>
-          <div id="trackingResult"></div>
-          <section class="recent-reports" aria-labelledby="recentReportsHeading">
-            <div class="recent-heading"><h3 id="recentReportsHeading">Your Recent Reports on This Device</h3><span class="muted">Saved only on this device</span></div>
-            <div id="recentReportsList" class="recent-report-list"></div>
-          </section>
-        </article>
-      </div>
+      <article class="card section-anchor report-map-card" id="section-map" tabindex="-1">
+        <div class="card-head"><div><div class="eyebrow">Find the spot</div><h2>Campus map</h2><div class="subtle">Select a saved pin, or choose Other and click the map to set a custom location.</div></div></div>
+        <div id="reportMap" class="map" aria-label="Map of reporting locations"></div>
+      </article>
+    </section>
+
+    <section id="track-view" class="public-view" data-public-view hidden>
+      <article class="card tracking-page section-anchor" id="track" tabindex="-1">
+        <div class="card-head"><div><div class="eyebrow">02 · Digital Leak Report Passport</div><h1 class="public-page-heading">Track &amp; Rewards</h1><div class="subtle">Follow your ticket, save its QR pass, and check your Eco-Wallet.</div></div></div>
+        <form id="trackForm" class="tracking-search"><input class="input" id="trackingCode" placeholder="e.g. WTR-1001" aria-label="Tracking code" required><button class="button secondary" id="pasteTrackingCode" type="button">Paste Code</button><button class="button secondary" id="uploadTrackingQr" type="button">Upload QR</button><input id="trackingQrUpload" type="file" accept="image/*" hidden><button class="button" type="submit">Track report ↗</button></form>
+        <div id="trackNotice" class="notice" role="status" aria-live="polite"></div>
+        <div id="trackingResult"></div>
+        <section class="eco-wallet card" aria-labelledby="ecoWalletHeading">
+          <div class="eyebrow">AquaGuard rewards</div>
+          <h2 id="ecoWalletHeading">Your Eco-Wallet</h2>
+          <p class="subtle">Rewards are linked to the phone number used when reporting — no account needed.</p>
+          <form id="walletForm" class="wallet-search">
+            <div class="field"><label for="walletPhone">Phone number</label><input id="walletPhone" class="input" type="tel" inputmode="tel" autocomplete="tel" maxlength="24" placeholder="Enter your phone number" required></div>
+            <button class="button secondary" type="submit">Check wallet</button>
+          </form>
+          <div id="walletNotice" class="notice" role="status" aria-live="polite"></div>
+          <div class="wallet-balance"><span>Water-Points</span><strong id="walletPoints">—</strong></div>
+          <div id="walletCoupons" class="wallet-coupons" aria-live="polite">
+            <article class="coupon-card"><div><strong>AQUA10</strong><span>Sample coupon · 100 points to unlock</span></div><button class="button ghost small" type="button" data-coupon="AQUA10" disabled>Unlock at 100</button></article>
+            <article class="coupon-card"><div><strong>AQUA20</strong><span>Sample coupon · 250 points to unlock</span></div><button class="button ghost small" type="button" data-coupon="AQUA20" disabled>Unlock at 250</button></article>
+          </div>
+          <small class="muted wallet-local-note">Points are saved in this browser and matched to the phone number you enter.</small>
+        </section>
+        <section class="recent-reports section-anchor" id="recentReports" tabindex="-1" aria-labelledby="recentReportsHeading">
+          <div class="recent-heading"><h3 id="recentReportsHeading">Your Recent Reports on This Device</h3><span class="muted">Saved only on this device</span></div>
+          <div id="recentReportsList" class="recent-report-list"></div>
+        </section>
+      </article>
     </section>
     <footer class="footer">AquaGuard · Built for better water stewardship</footer>
   </main>
+  <button class="section-nav-backdrop" type="button" data-section-nav-backdrop aria-label="Close section navigation" hidden></button>
+  <aside class="section-nav-drawer" id="sectionNavDrawer" data-section-view-switcher aria-label="Section navigation" aria-hidden="true" inert>
+    <div class="section-nav-header"><strong>Reporting views</strong><button class="button secondary section-nav-close" type="button" data-section-nav-close aria-label="Close section navigation">×</button></div>
+    <nav class="section-nav-links">
+      <a class="section-nav-link" data-section-link href="#report-view" aria-current="location">01 Report a leak</a>
+      <a class="section-nav-link" data-section-link href="#track-view">02 Track &amp; Rewards</a>
+    </nav>
+    <div class="section-nav-actions" aria-label="Page actions">
+      <a class="section-nav-action" href="/login.html">Staff Sign In</a>
+      <button class="button secondary theme-toggle" type="button" data-theme-toggle aria-pressed="false"><span class="theme-toggle-icon" aria-hidden="true">☾</span><span class="theme-toggle-label">Dark mode</span></button>
+    </div>
+  </aside>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
   <script src="/js/common.js"></script>
   <script src="/js/report.js"></script>
 </body>

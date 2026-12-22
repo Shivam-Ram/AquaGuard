@@ -27,8 +27,8 @@ public class ImageStorageService {
 
     public String store(MultipartFile image) {
         if (image == null || image.isEmpty()) return null;
-        if (image.getSize() > 8 * 1024 * 1024) {
-            throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE, "Images must be 8 MB or smaller.");
+        if (image.getSize() > 10 * 1024 * 1024) {
+            throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE, "Images must be 10 MB or smaller.");
         }
         String contentType = image.getContentType();
         String extension = contentType == null ? null : EXTENSIONS.get(contentType);
@@ -50,6 +50,24 @@ public class ImageStorageService {
             return "/uploads/" + filename;
         } catch (IOException ex) {
             throw new IllegalStateException("Could not save uploaded image.", ex);
+        }
+    }
+
+    public void delete(String imageUrl) {
+        if (imageUrl == null || imageUrl.isBlank() || !imageUrl.startsWith("/uploads/")) return;
+        String filename = imageUrl.substring("/uploads/".length());
+        if (filename.isBlank() || filename.equals(".") || filename.equals("..")
+                || filename.contains("/") || filename.contains("\\")) {
+            throw new IllegalArgumentException("Invalid uploaded image URL.");
+        }
+        Path imagePath = uploadDirectory.resolve(filename).normalize();
+        if (!uploadDirectory.equals(imagePath.getParent())) {
+            throw new IllegalArgumentException("Invalid uploaded image URL.");
+        }
+        try {
+            Files.deleteIfExists(imagePath);
+        } catch (IOException ex) {
+            throw new IllegalStateException("Could not delete uploaded image.", ex);
         }
     }
 
