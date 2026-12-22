@@ -30,6 +30,11 @@ Useful environment variables:
 
 Set strong passwords, configure TLS and backups, and disable demo seeding for production. The application uses same-origin requests; it does not require permissive CORS.
 
+
+## 🌐 Live Demo
+Check out the live application here: [AquaGuard Live](https://aquaguard.duckdns.org)
+
+
 ## Workflows
 
 - `index.html`: submit a quick report using a saved zone or a custom location, set a custom pin by map click/GPS, attach an image, upvote a duplicate active ticket, and track status by code.
